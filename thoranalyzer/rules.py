@@ -15,9 +15,10 @@ import re
 import time
 from datetime import date
 
-from . import catalog
+from . import catalog, emuconfig
 from .catalog import APPS, FOLDER_SYSTEM, SYSTEMS, VENDOR_KEYS
 from .fixes import FIXES
+from .rules_base import finding
 
 WEIGHT = {"high": 3, "medium": 2, "low": 1}
 STATUS_FACTOR = {"pass": 1.0, "warn": 0.4, "fail": 0.0}
@@ -26,18 +27,12 @@ CATEGORIES = [
     ("performance", "Performance & thermals"),
     ("settings", "Android settings"),
     ("apps", "Apps & emulators"),
+    ("emulators", "Emulator settings"),
     ("library", "Game library"),
     ("health", "Battery & storage"),
 ]
 
 
-def finding(id, category, title, status, severity="low", current=None, recommended=None,
-            why="", how=None, source=None, fix=None, inferred=False):
-    return {
-        "id": id, "category": category, "title": title, "status": status, "severity": severity,
-        "current": current, "recommended": recommended, "why": why, "how": how or [],
-        "source": source, "fix": fix, "inferred": inferred,
-    }
 
 
 def display_name(ident: dict) -> str:
@@ -129,25 +124,36 @@ def _vendor(s: dict, key: str):
     return raw, (meta["values"].get(raw, f"value {raw}") if raw is not None else None)
 
 
+def _inferred(key: str) -> bool:
+    return not VENDOR_KEYS[key].get("verified")
+
+
 def check_performance(s: dict) -> list[dict]:
     out = []
     raw, label = _vendor(s, "performance_mode")
     if raw is not None:
+        hw = s.get("ayn_hw") or {}
         out.append(finding(
             "performance_mode", "performance", "Performance mode", "info",
-            current=label, recommended="Standard for retro/2D · High for PS2, GameCube, 3DS, Switch",
-            why="Higher modes raise clocks and heat. Pick per game rather than leaving High on all the time.",
-            how=["Press the AYN button (under the bottom screen) → Settings → Performance Mode"],
-            source="rh", inferred=True))
+            current=label + (f' · GPU floor {hw["gpu_min_mhz"]} MHz' if hw.get("gpu_min_mhz") else ""),
+            recommended="Standard for retro/2D · High for PS2, GameCube, 3DS, Switch",
+            why=("Higher modes raise the minimum CPU/GPU clocks (on a real Thor, High lifts the GPU floor from 401 to 615 MHz). "
+                 "That means more heat and battery drain, so pick per game rather than leaving High on all the time."),
+            how=["Device page → AYN controls, or the AYN button (under the bottom screen) → Settings → Performance Mode"],
+            source="rh", inferred=_inferred("performance_mode")))
     raw, label = _vendor(s, "fan_mode")
     if raw is not None:
         status = "warn" if raw == "0" else "pass" if raw in ("4", "5") else "info"
+        hw = s.get("ayn_hw") or {}
+        rpm = f' · {hw["fan_rpm"]} RPM ({hw["fan_duty_pct"]}% duty)' if hw.get("fan_rpm") is not None and hw.get("fan_duty_pct") is not None else ""
         out.append(finding(
             "fan_mode", "performance", "Fan mode keeps the SoC cool", status, "medium",
-            current=label, recommended="Smart (custom curve) or Sport for heavy emulation",
+            current=label + rpm, recommended="Smart (custom curve) or Sport for heavy emulation",
+            fix="fan_smart" if raw in ("0", "1") else None,
             why=("Since firmware 1.0.0.360 Smart mode is more aggressive in High performance mode and supports a custom curve. "
                  "Sport keeps the chip under ~70 °C during heavy emulation at the cost of noise."),
-            how=["Quick settings → Fan → Smart → Edit to tune the curve"], source="rh", inferred=True))
+            how=["Device page → AYN controls, or Quick settings → Fan → Smart → Edit to tune the curve"],
+            source="rh", inferred=_inferred("fan_mode")))
 
     cpu = s["hardware"].get("cpu") or []
     capped = [c for c in cpu if c["max_mhz"] and c["cap_mhz"] and c["cap_mhz"] < c["max_mhz"] * 0.95]
@@ -183,7 +189,7 @@ def check_performance(s: dict) -> list[dict]:
     if peak:
         out.append(finding(
             "refresh_rate", "performance", "Refresh-rate setting", "info",
-            current=f"Capped at {peak:g} Hz" + (f" (panels support up to {max_supported} Hz)" if max_supported else ""),
+            current=f"Capped at {round(peak)} Hz" + (f" (panels support up to {max_supported} Hz)" if max_supported else ""),
             recommended="120 Hz for smoothness · 60 Hz for battery life or if the bottom screen tears",
             why="Both Thor panels expose 60 and 120 Hz modes. Android switches between them dynamically up to this cap. "
                 "120 Hz feels smoother in menus and 120 Hz-capable games but drains the battery faster.",
@@ -246,13 +252,20 @@ def check_settings(s: dict) -> list[dict]:
                      "Analog triggers are best for racing games and streaming; Digital for emulators that expect buttons."),
                 source="junub", inferred=True))
 
-    raw, label = _vendor(s, "charging_limit_greater_than_80")
+    key = "percent_80_charge_limit"
+    raw, label = _vendor(s, key)
+    if raw is None:
+        key = "charging_limit_greater_than_80"
+        raw, label = _vendor(s, key)
     if raw is not None:
+        kernel = (s.get("ayn_hw") or {}).get("charge_limit_kernel")
         out.append(finding(
             "charge_limit", "health", "80% charge limit", "pass" if raw == "1" else "info", "low",
-            current=label, recommended="On if the Thor mostly lives on a charger or dock",
+            current=label + (f" (kernel: {'active' if kernel == 1 else 'inactive'})" if kernel is not None else ""),
+            recommended="On if the Thor mostly lives on a charger or dock",
             why="Keeping a Li-ion battery at 100% on a charger ages it faster.",
-            how=["Settings → Thor Settings → Charging → 80% charge limit"], source="junub", inferred=True))
+            how=["Device page → AYN controls, or Settings → Thor Settings → Charging → 80% charge limit"],
+            source="junub", inferred=_inferred(key)))
     return out
 
 
@@ -502,8 +515,22 @@ def score(findings: list[dict]) -> dict:
     return {"value": value, "grade": grade, "counts": counts}
 
 
+def vendor_controls(s: dict) -> list[dict]:
+    """Current value + allowed options for each writable AYN setting (B-06)."""
+    out = []
+    for key, allowed in catalog.VENDOR_CONTROLS.items():
+        meta = VENDOR_KEYS[key]
+        raw = s["settings"][meta["ns"]].get(key)
+        if raw is None:
+            continue
+        out.append({"key": key, "label": meta["label"], "value": raw,
+                    "options": [{"value": v, "label": meta["values"].get(v, v)} for v in allowed]})
+    return out
+
+
 def analyse(snapshot: dict) -> dict:
-    findings = [f for check in CHECKS for f in check(snapshot)]
+    emu = emuconfig.audit(snapshot)
+    findings = [f for check in CHECKS for f in check(snapshot)] + [f for e in emu for f in e["findings"]]
     order = {"fail": 0, "warn": 1, "unknown": 2, "info": 3, "pass": 4}
     sev = {"high": 0, "medium": 1, "low": 2}
     findings.sort(key=lambda f: (order[f["status"]], sev[f["severity"]]))
@@ -521,6 +548,9 @@ def analyse(snapshot: dict) -> dict:
         "fixes": {k: v["label"] for k, v in FIXES.items()},
         "latest_firmware": catalog.LATEST_FIRMWARE,
         "reference_specs": catalog.REFERENCE_SPECS,
+        "emulator_audit": emu,
+        "vendor_controls": vendor_controls(snapshot),
+        "ayn_hw": snapshot.get("ayn_hw") or {},
     }
 
 

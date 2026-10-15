@@ -245,7 +245,7 @@ label.field .hint { font-weight: 400; color: var(--fg-muted); font-size: 12px; }
 .steps li::before { content: counter(s); position: absolute; left: 0; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-subtle);
   color: var(--accent); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
 kbd, .ui { font: 600 12px var(--font); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-subtle); white-space: nowrap; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
 .seg button { border: 0; background: var(--bg); color: var(--fg); padding: 6px 14px; font: 500 13px var(--font); cursor: pointer; display: flex; gap: 6px; align-items: center; }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button[aria-pressed="true"] { background: var(--accent-subtle); color: var(--accent); }

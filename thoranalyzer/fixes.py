@@ -19,6 +19,10 @@ FIXES = {
                     ("global", "transition_animation_scale", "0.5"),
                     ("global", "animator_duration_scale", "0.5")],
     },
+    "fan_smart": {
+        "label": "Set fan to Smart",
+        "changes": [("system", "fan_mode", "4")],
+    },
     "screen_timeout_30m": {
         "label": "Set screen timeout to 30 minutes",
         "changes": [("system", "screen_off_timeout", "1800000")],
@@ -60,6 +64,17 @@ def apply_fix(backend, fix_id: str) -> list[list]:
     previous = [[ns, key, backend.get_setting(ns, key)] for ns, key, _ in fix["changes"]]
     for ns, key, value in fix["changes"]:
         backend.put_setting(ns, key, value)
+    return previous
+
+
+def set_vendor(backend, key: str, value: str) -> list[list]:
+    """Write one whitelisted AYN setting (B-06); returns previous value for undo."""
+    from .catalog import VENDOR_CONTROLS, VENDOR_KEYS
+    if key not in VENDOR_CONTROLS or value not in VENDOR_CONTROLS[key]:
+        raise AdbError("This AYN setting/value is not allowed")
+    ns = VENDOR_KEYS[key]["ns"]
+    previous = [[ns, key, backend.get_setting(ns, key)]]
+    backend.put_setting(ns, key, value)
     return previous
 
 

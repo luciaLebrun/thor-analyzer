@@ -59,6 +59,25 @@ once changed). The value meanings are still Odin-derived, so they stay "inferred
 Both panels expose **60 and 120 Hz** modes (including the 3.92" bottom screen). The cap is the
 stock `peak_refresh_rate` setting.
 
+**Confirmed by the user and measured on hardware (2026-10-15):** `performance_mode` 0/1/2 = Standard/Performance/High
+(High raises the GPU minimum clock 401 → 615 MHz; maximum clocks are unchanged). `fan_mode` 1/4/5 = Quiet/Smart/Sport
+(Smart ≈ 4500 RPM, Sport ≈ 8700 RPM at idle). The fan is readable at `/sys/class/gpio5_pwm2/{speed,duty,period}`.
+Both are writable from `adb shell settings put system …` and take effect immediately.
+The **80% charge limit** is `percent_80_charge_limit` (0/1). It's created the first time you toggle the limit,
+mirrored by `/sys/class/qcom-battery/limit_capacity_charge`, and also writable from adb (verified).
+
+### Emulator settings checked by the app (B-04)
+
+| Emulator | Setting | Recommended | Source |
+|---|---|---|---|
+| RetroArch | Video driver | Vulkan (then update Slang shaders) | Junub |
+| RetroArch | Hotkeys | Select = hotkey enable; Start quit, X menu, R1/L1 save/load state, R2 fast-forward | Junub |
+| RetroArch | Saving | Auto save + auto load state on, Confirm Quit off (hardcore achievements disable states) | Junub |
+| RetroArch | System/BIOS directory | `roms/bios` | Junub |
+| Dolphin | Backend / resolution / shaders | Vulkan, 2–3×, asynchronous ubershaders | Junub + Dolphin docs |
+| Dolphin | General | Change discs automatically, fallback region NTSC-U | Junub |
+| ARMSX2 / NetherSX2 | Upscale | 2.5× (≈1080p) | Junub |
+
 ## 4. Android settings (from the guides)
 
 | Setting | Recommended | Auto-fix in app |

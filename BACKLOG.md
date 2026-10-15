@@ -7,12 +7,13 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 
 | ID | Idea | Priority | Effort | Decision |
 |---|---|---|---|---|
-| B-01 | First real-Thor validation + **settings diff** to map AYN keys (validation ✅ done, diff remaining) | P1 | S | |
+| B-01 | First real-Thor validation + **settings diff** to map AYN keys | P1 | S | ✅ done (values confirmed by user; diff view not needed for now) |
 | B-02 | Scan **history** & score timeline | P1 | M | |
 | B-03 | **Emulator update checker** (installed vs latest GitHub release) | P1 | M | ✅ done |
-| B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | |
+| B-25 | **Install updates from the app** (download APK on the PC → `adb install -r`), builds on B-03 | P1 | M | |
+| B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | ✅ phase 1 done (RetroArch, Dolphin, ARMSX2) · phase 2: Azahar, PPSSPP, DuckStation, NetherSX2, Eden |
 | B-05 | Auto-refresh the knowledge base (Emulation Pack JSON + OTA changelog) | P1 | S | |
-| B-06 | One-click vendor fixes (performance, fan, 80 % charge limit), once B-01 verifies them | P1 | S | |
+| B-06 | One-click vendor fixes (performance, fan, 80 % charge limit), once B-01 verifies them | P1 | S | ✅ done (performance, fan, 80 % charge limit) |
 | B-07 | **BIOS checker** by MD5 (correct dumps, right place) | P2 | S | |
 | B-08 | **Live monitor** while playing: temps, clocks, FPS, watts, as charts | P2 | M | |
 | B-09 | **Save backup** to PC/NAS (adb pull, versioned) | P2 | M | |
@@ -58,6 +59,36 @@ For each installed emulator we know the GitHub repo (from the Emulation Pack). C
 call, cached for 6 h, works without a GitHub token. *Question:* show it only as info, or
 let it count toward the score?
 
+### B-25 · Install updates from the app
+**Why:** B-03 shows what's outdated; this makes the update one click. Apps keep their data
+(saves, settings, BIOS paths) because `adb install -r` updates in place. It complements Obtainium
+(which updates on-device, no PC needed) rather than replacing it.
+**What:** an **Install** button on each "Update available" row:
+1. The PC downloads the right APK from the release (GitHub release assets, Eden's `release.json` assets).
+2. **Pre-checks:** the package name read from the APK's manifest must equal the installed app's
+   (stdlib zip + binary-XML parse), and the version must be newer (no downgrades).
+3. Confirm dialog (app, versions, file, size), then install with a progress bar.
+4. `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (different signature or fork) → explain, never auto-uninstall
+   (that would wipe the app's data).
+
+**APK selection rules** (per app in the catalog, observed 2026-10-15):
+
+| App | Published assets | Rule |
+|---|---|---|
+| ARMSX2 | `a11-sdk30`, `a13-sdk33`, `a15-sdk35`, `legacy` | match the device SDK (Thor = 33) |
+| GameNative | standard, `legacy-xr` (~550 MB) | standard; warn about size on Wi-Fi |
+| Obtainium | `arm64-v8a`, `armeabi-v7a`, `x86_64`, universal, `fdroid` variants | `arm64-v8a`, same flavour as installed |
+| Azahar | `vanilla`, `googleplay` | same flavour as installed (signatures may differ) |
+| Eden | `standard`, `optimized`, `legacy`, `chromeos` | same build as installed, default `standard` |
+| WatermelonDS | single APK | as is |
+| Dolphin | not on GitHub (dolphin-emu.org) | phase 2: dedicated lookup |
+| RetroArch | not on GitHub (buildbot) | phase 2: buildbot URL by package (`com.retroarch` vs `.aarch64`) |
+
+**Watch out for:** a Play Protect prompt on the Thor for PC-installed apps (one tap), large
+downloads over Wi-Fi, and apps installed from the Play Store (skip them; the store owns updates).
+**Done when:** ARMSX2 2.6.1 → 2.8.3 and GameNative 1.1.1 → 1.3.0 update on the real Thor with
+data intact, and a signature-mismatch case is shown clearly without data loss.
+
 ### B-04 · Per-emulator configuration audit ⭐
 Biggest jump in "is my setup *really* optimal". Over adb, the shell user can read
 `/sdcard/Android/data/<pkg>/files/…`, so we can parse:
@@ -70,6 +101,12 @@ Biggest jump in "is my setup *really* optimal". Over adb, the shell user can rea
 
 Each emulator becomes a card with its own mini-score and "how to" steps. Optional later:
 one-click write of a single key, with backup and undo.
+
+**B-04 phase 2 (next):** verify config paths on a Thor that has the app installed, then add checks:
+Azahar (layout Single Screen + Bottom Screen, resolution, async shaders), PPSSPP (Vulkan, 4×),
+DuckStation (3×, PGXP, widescreen), NetherSX2 (2.5×), Eden. melonDS/WatermelonDS store settings in
+private storage, so they can't be read without root. Optional later: one-click write of a single key
+(needs the emulator closed, plus a backup).
 
 ### B-05 · Auto-refresh the knowledge base
 Fetch the latest Obtainium Emulation Pack JSON (new forks and package ids) and the OTA
@@ -146,8 +183,11 @@ their versions, and whether a newer recommended one exists.
 
 - ✅ Validated on a real Thor Pro (fw 1.0.0.377, 2026-10-15): firmware is in `ro.fota.version`, the SoC
   reports `QCS8550` (variant detection fixed), and the vendor keys exist. Their *value meanings* are still Odin-derived.
-- Still unverified: what each `performance_mode` / `fan_mode` value means on the Thor (toggle it, rescan, compare). This is what the diff view is for.
-- The charge-limit key is unknown (there's a Quick Settings tile, but no `charging_limit*` setting until it's changed?).
+- ✅ Value meanings confirmed by the user, and writes verified on hardware (2026-10-15): `fan_mode` 4→5 took the fan from
+  4200 to 8700 RPM (`/sys/class/gpio5_pwm2`); `performance_mode` 0→2 raised the GPU floor from 401 to 615 MHz
+  (`kgsl min_clock_mhz`) and mirrors to `persist.vendor.debug.mode`. Max CPU/GPU clocks don't change between modes.
+- ✅ Charge limit: `system/percent_80_charge_limit` (created the first time the limit is toggled), mirrored by
+  `/sys/class/qcom-battery/limit_capacity_charge`. A write from adb flips the kernel value within 3 s (verified).
 - `xyz.aethersx2.android` is shared by NetherSX2 and the abandoned AetherSX2; we can't tell them apart yet (maybe by `versionName`).
 - "Latest firmware" is v1.0.0.377 from the community changelog; newer OTAs may exist.
 

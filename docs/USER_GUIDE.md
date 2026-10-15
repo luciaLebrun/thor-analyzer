@@ -94,18 +94,38 @@ latest upstream release: GitHub releases, Dolphin's version tags, or Eden's own 
   `GITHUB_TOKEN=<token> python3 thor_analyzer.py` (a read-only fine-grained token is enough).
 - Results don't change the optimisation score, and they appear in the Markdown export.
 
-## 7. One-click fixes
+## 7. Emulator settings
+
+The **Emulator settings** page reads each supported emulator's own config file and checks it
+against the setup guides: RetroArch (`retroarch.cfg`), Dolphin (`Dolphin.ini`, `GFX.ini`) and
+ARMSX2 (`armsx2-settings.json`). Each emulator gets a card with its own mini-score, and the
+findings also appear under *Recommendations › Emulator settings*.
+
+- **Privacy:** files are filtered on the Thor and only the checked keys are transferred. Secrets in
+  the same files (e.g. your RetroAchievements password and token in `retroarch.cfg`) never leave the console.
+- **No config found?** Launch the emulator once so it creates its config file, then rescan.
+- melonDS/WatermelonDS keep settings in private app storage, which adb can't read without root.
+
+## 8. AYN controls
+
+**Device › AYN controls** switches **Performance mode** (Standard / Performance / High),
+**Fan mode** (Quiet / Smart / Sport / Off) and the **80% charge limit** directly. These are the same settings as the AYN menu,
+and AYN's service applies them instantly (verified on a real Thor: Sport takes the fan from about
+4500 to 8700 RPM, and High raises the GPU's minimum clock from 401 to 615 MHz). The card shows the live
+fan RPM, GPU clock floor and whether the kernel's charge limit is active. Every change has **Undo**, and turning the fan **Off** asks for confirmation.
+
+## 9. One-click fixes
 
 A few **stock Android** settings can be applied from the app (animation scales, screen
 timeout). Each one asks for confirmation, records the previous value, and offers **Undo**.
 Nothing else on the console is ever modified.
 
-## 8. Demo mode
+## 10. Demo mode
 
 No Thor at hand? **Explore with demo data** loads a synthetic Thor Pro with a mix of good
 and bad settings. Fixes work there too, and **Reset demo** restores it.
 
-## 9. Headless / CLI
+## 11. Headless / CLI
 
 ```bash
 python3 thor_analyzer.py --scan <serial> --markdown > report.md   # or --scan demo
@@ -113,7 +133,7 @@ python3 thor_analyzer.py --scan <serial>                           # full JSON
 python3 thor_analyzer.py --port 9000 --no-browser
 ```
 
-## 10. Privacy & safety
+## 12. Privacy & safety
 
 - Server binds to `127.0.0.1` only, rejects non-localhost `Host` headers, and only accepts JSON POSTs.
 - Nothing is uploaded. ROM file names stay on your computer. The update checker only sends
@@ -121,7 +141,7 @@ python3 thor_analyzer.py --port 9000 --no-browser
 - The scan script is pushed to `/data/local/tmp`, run, and deleted.
 - Markdown exports leave out the serial number.
 
-## 11. Troubleshooting
+## 13. Troubleshooting
 
 | Problem | Fix |
 |---|---|

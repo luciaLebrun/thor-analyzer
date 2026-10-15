@@ -141,6 +141,40 @@ class ServerTest(unittest.TestCase):
         st, body, _ = self.req("GET", "/api/report.md?serial=demo", raw=True)
         self.assertIn(b"## Updates", body)
 
+    def test_vendor_controls_demo(self):
+        self.req("POST", "/api/demo/reset", {})
+        st, data, _ = self.req("POST", "/api/vendor", {"serial": "demo", "key": "fan_mode", "value": "5"})
+        self.assertEqual(st, 200, data)
+        ctl = {c["key"]: c["value"] for c in data["analysis"]["vendor_controls"]}
+        self.assertEqual(ctl["fan_mode"], "5")
+        self.assertEqual(data["analysis"]["ayn_hw"]["fan_rpm"], 8700)
+        self.assertIn("vendor:fan_mode", data["undo_available"])
+        st, data, _ = self.req("POST", "/api/undo", {"serial": "demo", "fix_id": "vendor:fan_mode"})
+        self.assertEqual({c["key"]: c["value"] for c in data["analysis"]["vendor_controls"]}["fan_mode"], "4")
+        self.req("POST", "/api/demo/reset", {})
+
+    def test_charge_limit_control_demo(self):
+        self.req("POST", "/api/demo/reset", {})
+        st, data, _ = self.req("POST", "/api/vendor", {"serial": "demo", "key": "percent_80_charge_limit", "value": "1"})
+        self.assertEqual(st, 200, data)
+        f = {x["id"]: x for x in data["analysis"]["findings"]}
+        self.assertEqual(f["charge_limit"]["status"], "pass")
+        self.assertIn("kernel: active", f["charge_limit"]["current"])
+        self.assertFalse(f["charge_limit"]["inferred"])
+        self.req("POST", "/api/demo/reset", {})
+
+    def test_vendor_whitelist(self):
+        for body in ({"key": "fan_mode", "value": "3"}, {"key": "screen_off_timeout", "value": "1"},
+                     {"key": "fan_mode", "value": "4; reboot"}):
+            st, data, _ = self.req("POST", "/api/vendor", {"serial": "demo", **body})
+            self.assertEqual(st, 400, body)
+
+    def test_vendor_real_path(self):
+        st, data, _ = self.req("POST", "/api/vendor", {"serial": "FAKE123", "key": "performance_mode", "value": "2"})
+        self.assertEqual(st, 200, data)
+        self.assertEqual({c["key"]: c["value"] for c in data["analysis"]["vendor_controls"]}["performance_mode"], "2")
+        self.req("POST", "/api/undo", {"serial": "FAKE123", "fix_id": "vendor:performance_mode"})
+
     def test_static(self):
         st, body, r = self.req("GET", "/", raw=True)
         self.assertEqual(st, 200)

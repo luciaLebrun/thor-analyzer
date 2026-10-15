@@ -42,24 +42,36 @@ REFERENCE_SPECS = {
 # no_create_gamepad_button_layout and is_charging_separation exist; the value
 # meanings are still Odin-derived, so the UI labels them "inferred".
 VENDOR_KEYS = {
-    "performance_mode": {"ns": "system", "label": "Performance mode",
+    "performance_mode": {"ns": "system", "label": "Performance mode", "verified": True,
                          "values": {"0": "Standard", "1": "Performance (Medium)", "2": "High performance"}},
-    "fan_mode": {"ns": "system", "label": "Fan mode",
+    "fan_mode": {"ns": "system", "label": "Fan mode", "verified": True,
                  "values": {"0": "Off", "1": "Quiet", "4": "Smart", "5": "Sport"}},
     "trigger_input_mode": {"ns": "system", "label": "L2/R2 mode",
                            "values": {"0": "Analog", "1": "Digital", "2": "Both"}},
-    "flip_button_layout": {"ns": "system", "label": "Controller style (flipped = Xbox)",
+    "flip_button_layout": {"ns": "system", "label": "Controller style (flipped = Xbox)", "verified": True,
                            "values": {"0": "Standard (Nintendo)", "1": "Xbox"}},
     "no_create_gamepad_button_layout": {"ns": "system", "label": "Controller disabled",
                                         "values": {"0": "No", "1": "Yes (Ban on use)"}},
     "fan_thermal_management_area": {"ns": "system", "label": "Fan follows sensor", "values": {}},
     "is_quick_set_performance_and_fan_enable": {"ns": "system", "label": "Quick performance/fan tiles", "values": {"0": "Off", "1": "On"}},
     "end_button_behavior": {"ns": "system", "label": "Power button behaviour", "values": {}},
-    "charging_limit_greater_than_80": {"ns": "system", "label": "80% charge limit",
+    # Thor key, found 2026-10-15 by diffing settings before/after enabling the limit on the console.
+    # Mirrored by the kernel at /sys/class/qcom-battery/limit_capacity_charge.
+    "percent_80_charge_limit": {"ns": "system", "label": "80% charge limit", "verified": True,
+                                "values": {"0": "Off", "1": "On"}},
+    "charging_limit_greater_than_80": {"ns": "system", "label": "80% charge limit (Odin 2 key)",
                                        "values": {"0": "Off", "1": "On"}},
     "is_charging_separation": {"ns": "system", "label": "Charge separation (bypass)",
                                "values": {"0": "Off", "1": "On"}},
 }
+# Writable from the app (B-06). Verified on a real Thor 2026-10-15: fan_mode 4→5 took the fan
+# from 4200 to 8700 RPM; performance_mode 0→2 raised the GPU floor from 401 to 615 MHz.
+VENDOR_CONTROLS = {
+    "performance_mode": ["0", "1", "2"],
+    "fan_mode": ["1", "4", "5", "0"],
+    "percent_80_charge_limit": ["0", "1"],
+}
+
 VENDOR_KEY_HINT = r"(ayn|thor|fan|perf|performance|charg|controller|gamepad|trigger|button_layout|tcc|oled|burn|retro)"
 
 # ES-DE folder name -> emulation "system" used for app coverage.

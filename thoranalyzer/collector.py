@@ -12,6 +12,7 @@ import os
 import re
 import tempfile
 
+from . import emuconfig
 from .adb import Adb
 
 REMOTE_PATH = "/data/local/tmp/thor-analyzer-scan.sh"
@@ -65,8 +66,20 @@ for base in /sdcard /storage/*; do
     esac
   done
 done
+s ayn_hw
+for f in speed duty period state; do echo "fan_$f=$(cat /sys/class/gpio5_pwm2/$f 2>/dev/null)"; done
+echo "gpu_min_mhz=$(cat /sys/class/kgsl/kgsl-3d0/min_clock_mhz 2>/dev/null)"
+echo "gpu_max_mhz=$(cat /sys/class/kgsl/kgsl-3d0/max_clock_mhz 2>/dev/null)"
+echo "perf_prop=$(getprop persist.vendor.debug.mode)"
+echo "charge_limit_kernel=$(cat /sys/class/qcom-battery/limit_capacity_charge 2>/dev/null)"
+s emu_configs
+@@EMU_CONFIGS@@
 s end
 """
+
+
+def build_script() -> str:
+    return SCAN_SCRIPT.replace("@@EMU_CONFIGS@@", emuconfig.scan_script())
 
 
 def split_sections(text: str) -> dict[str, str]:
@@ -86,7 +99,7 @@ def collect(adb: Adb, serial: str) -> dict[str, str]:
     fd, local = tempfile.mkstemp(suffix=".sh", prefix="thor-scan-")
     try:
         with os.fdopen(fd, "w", newline="\n") as f:
-            f.write(SCAN_SCRIPT)
+            f.write(build_script())
         adb.push(serial, local, REMOTE_PATH)
         out = adb.shell(serial, f"sh {REMOTE_PATH}; rm -f {REMOTE_PATH}", timeout=120)
     finally:

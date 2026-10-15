@@ -85,6 +85,7 @@ const NAV = [
   { id: "recommendations", label: "Recommendations", icon: "list" },
   { id: "device", label: "Device", icon: "cpu" },
   { id: "apps", label: "Apps & emulators", icon: "grid" },
+  { id: "emulators", label: "Emulator settings", icon: "wand" },
   { id: "library", label: "Game library", icon: "gamepad" },
   { id: "advanced", label: "Advanced", icon: "sliders" },
   { sep: true },
@@ -250,6 +251,68 @@ function updatesCard() {
     <p class="small muted" style="margin:8px 0 0">Checked ${new Date(u.checked_at * 1000).toLocaleString()} · only apps with a known upstream are listed.</p></div>`;
 }
 
+// ------------------------------------------------------------------ AYN controls (B-06)
+async function setVendor(key, value, label) {
+  const ctl = S.result.analysis.vendor_controls.find((c) => c.key === key);
+  if (!ctl || ctl.value === value) return;
+  if (key === "fan_mode" && value === "0") {
+    const ok = await confirmDialog({ title: "Turn the fan off?", confirm: "Turn off", danger: true,
+      body: "<p>With the fan off, heavy games heat the SoC quickly and Android will throttle it. Only use this for light 2D games or reading.</p>" });
+    if (!ok) return;
+  }
+  try {
+    S.result = await api("/api/vendor", { serial: S.serial, key, value });
+    S.undo = new Set(S.result.undo_available || []);
+    render();
+    toast(`${ctl.label}: ${label}`, { action: { label: "Undo", run: () => undoFix(`vendor:${key}`) } });
+  } catch (e) { toast(e.message, { error: true }); }
+}
+
+function aynControlsCard() {
+  const a = S.result.analysis, hw = a.ayn_hw || {};
+  if (!a.vendor_controls.length) return "";
+  const HINT = {
+    performance_mode: "Standard for retro & 2D · High for PS2, GameCube, 3DS, Switch",
+    fan_mode: "Smart follows your custom curve · Sport is loud but keeps heavy games cool",
+    percent_80_charge_limit: "Stops at 80% – worth it when the Thor lives on a charger or dock",
+  };
+  const ctrls = a.vendor_controls.map((c) => `<div><div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <b>${esc(c.label)}</b><span class="small muted">${esc(HINT[c.key] || "")}</span></div>
+      <div class="seg" style="margin:0">${c.options.map((o) => `<button data-action="vendor" data-key="${esc(c.key)}" data-value="${esc(o.value)}"
+        data-label="${esc(o.label)}" aria-pressed="${o.value === c.value}">${esc(o.label)}</button>`).join("")}</div></div>`).join("");
+  const read = [
+    hw.fan_rpm != null ? `Fan <b>${hw.fan_rpm} RPM</b>${hw.fan_duty_pct != null ? ` (${hw.fan_duty_pct}% duty)` : ""}` : "",
+    hw.gpu_min_mhz ? `GPU floor <b>${hw.gpu_min_mhz} MHz</b> / max ${hw.gpu_max_mhz} MHz` : "",
+    hw.charge_limit_kernel != null ? `Charge limit <b>${hw.charge_limit_kernel ? "active" : "inactive"}</b> in the kernel` : "",
+  ].filter(Boolean).join(" · ");
+  return `<div class="card"><div class="card-head">${icon("sliders")}<h3>AYN controls</h3><span class="badge pass">Verified on a real Thor</span></div>
+    <div class="grid c2">${ctrls}</div>
+    ${read ? `<p class="small muted" style="margin:12px 0 0">Live readings at scan time: ${read}. The fan needs a few seconds to change speed, so <b>Rescan</b> to see it.</p>` : ""}</div>`;
+}
+
+// ------------------------------------------------------------------ emulator settings (B-04)
+function viewEmulators() {
+  const a = S.result.analysis, entries = a.emulator_audit || [];
+  const audited = entries.filter((e) => e.status === "audited");
+  const cards = audited.map((e) => {
+    const scored = e.findings.filter((f) => ["pass", "warn", "fail"].includes(f.status));
+    const ok = scored.filter((f) => f.status === "pass").length, p = pct(ok, scored.length);
+    const sorted = [...e.findings].sort((x, y) => ({ fail: 0, warn: 1, info: 2, unknown: 2, pass: 3 }[x.status] - { fail: 0, warn: 1, info: 2, unknown: 2, pass: 3 }[y.status]));
+    return `<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>${esc(e.name)} <span class="muted small" style="font-weight:400">${esc(e.version || "")}</span></h3>
+        <span class="small muted">${ok}/${scored.length} checks</span></div>
+      <div class="bar ${p >= 80 ? "success" : p >= 50 ? "warn" : "fail"}" style="margin-bottom:12px"><span style="width:${p}%"></span></div>
+      ${sorted.map(findingCard).join("")}
+      <p class="small muted mono" style="margin:8px 0 0">${e.files.map(esc).join(" · ")}</p></div>`;
+  }).join("");
+  const others = entries.filter((e) => e.status !== "audited").map((e) => {
+    const meta = a.app_catalog[e.package];
+    return `<tr><td><b>${esc(meta ? meta.name : e.name)}</b><div class="mono muted">${esc(e.package)}</div></td><td class="muted">${esc(e.reason || "")}</td></tr>`;
+  }).join("");
+  return `${pageHead("Emulator settings", "Each emulator's own configuration, checked against the setup guides. Only the checked settings are read; passwords and tokens in the same files never leave the Thor.")}
+    ${cards || `<div class="callout">${icon("info")}<div>None of your installed emulators can be audited yet. RetroArch, Dolphin and ARMSX2 are supported today.</div></div>`}
+    ${others ? `<h3 class="cat-title">Not audited</h3><div class="tbl-wrap"><table class="tbl"><tbody>${others}</tbody></table></div>` : ""}`;
+}
+
 // ------------------------------------------------------------------ fixes
 function confirmDialog({ title, body, confirm = "Apply", danger = false }) {
   return new Promise((resolve) => {
@@ -322,7 +385,7 @@ function render() {
   if (S.scanning && !S.result) { v.innerHTML = viewScanning(); return; }
   if (!S.result) { v.innerHTML = viewEmpty(); return; }
   const views = { overview: viewOverview, recommendations: viewRecommendations, device: viewDevice,
-    apps: viewApps, library: viewLibrary, advanced: viewAdvanced };
+    apps: viewApps, emulators: viewEmulators, library: viewLibrary, advanced: viewAdvanced };
   v.innerHTML = (S.scanning ? scanningBanner() : "") + demoBanner() + views[S.view]();
 }
 
@@ -510,7 +573,7 @@ function viewDevice() {
     <td>${c.cap_mhz == null ? `<span class="muted" title="scaling_max_freq is root-only on this firmware">restricted</span> / ${c.max_mhz ?? "?"} MHz`
       : `${c.cap_mhz} / ${c.max_mhz ?? "?"} MHz <div class="bar ${c.cap_mhz < c.max_mhz ? "warn" : "success"}" style="margin-top:4px;width:120px"><span style="width:${pct(c.cap_mhz, c.max_mhz)}%"></span></div>`}</td></tr>`).join("");
   const ROLE = { top: 'Top screen · 6" AMOLED', bottom: 'Bottom screen · 3.92" OLED' };
-  const peak = parseFloat(s.settings.system.peak_refresh_rate);
+  const peak = Math.round(parseFloat(s.settings.system.peak_refresh_rate));
   const displays = (s.displays || []).map((d) => `<div class="card subtle tile"><div class="label">${icon("monitor")}${esc(ROLE[d.role] || d.name)}</div>
     <div class="value">${d.width && d.height ? `${Math.max(d.width, d.height)}×${Math.min(d.width, d.height)}` : "?"}</div>
     <div class="sub">${d.supported_fps.length ? "Supports " + d.supported_fps.join(" / ") + " Hz" : ""}${peak ? ` · capped at ${peak} Hz` : ""}${d.fps ? ` · ${d.fps} Hz at scan time${d.state === "OFF" ? " (screen off)" : ""}` : ""}${d.density ? ` · ${d.density} dpi` : ""}</div></div>`).join("");
@@ -522,7 +585,8 @@ function viewDevice() {
   }).join("");
   const temps = (t.temps || []).map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td>${x.value} °C</td></tr>`).join("");
   return `${pageHead("Device", "Hardware, firmware and live health readings.")}
-    <div class="grid c2" style="align-items:start">
+    ${aynControlsCard()}
+    <div class="grid c2" style="align-items:start;margin-top:16px">
       <div class="card"><div class="card-head">${icon("shield")}<h3>System</h3></div>${kv([
         ["Model", displayName(id)], ["Variant", hw.variant ? `Thor ${hw.variant}` : "Unknown"],
         ["Firmware", id.firmware_version ? `v${id.firmware_version}${id.firmware_date ? ` (built ${id.firmware_date})` : ""}` : "Not detected"],
@@ -849,6 +913,7 @@ document.addEventListener("click", async (e) => {
     case "undo": return undoFix(el.dataset.fix);
     case "advtab": S.advTab = el.dataset.tab; return render();
     case "check-updates": return checkUpdates(el.dataset.force === "1");
+    case "vendor": return setVendor(el.dataset.key, el.dataset.value, el.dataset.label);
     case "demo-reset": await api("/api/demo/reset", {}); return scan(DEMO);
     case "tutorial": return openTutorial(0);
     case "refresh": await refreshStatus(); await refreshDevices(); return renderLive();

@@ -168,6 +168,13 @@ class Handler(BaseHTTPRequestHandler):
                     result = st.scan(serial)
                 result["undo_available"] = [f for (s, f) in st.undo if s == serial]
                 return self._json(result)
+            if path == "/api/vendor":
+                serial, key, value = body.get("serial", ""), body.get("key", ""), str(body.get("value", ""))
+                with st.lock:
+                    st.undo[(serial, f"vendor:{key}")] = fixes.set_vendor(st.backend(serial), key, value)
+                    result = st.scan(serial)
+                result["undo_available"] = [f for (s, f) in st.undo if s == serial]
+                return self._json(result)
             if path == "/api/demo/reset":
                 st.demo.reset()
                 st.undo = {k: v for k, v in st.undo.items() if k[0] != DEMO_SERIAL}

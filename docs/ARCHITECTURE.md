@@ -14,6 +14,8 @@ thoranalyzer/
   rules.py                  snapshot → findings + score + emulator coverage
   fixes.py                  whitelisted, reversible settings writes (with undo)
   demo.py                   synthetic Thor for demo mode (fixtures/demo_thor.txt)
+  emuconfig.py              per-emulator config audit (B-04): on-device key filtering, RetroArch/Dolphin/ARMSX2 checks
+  rules_base.py             shared finding() constructor
   updates.py                emulator update checker (B-03): GitHub releases/tags or release JSON, 6 h cache
   report.py                 Markdown export
   server.py                 http.server JSON API + static files
@@ -50,6 +52,7 @@ tests/                      unittest suite + fake_adb.py (a stand-in adb binary)
 | POST | `/api/scan` | `{serial}` | full scan → `{snapshot, analysis}` (serial `demo` = demo device) |
 | POST | `/api/fix` / `/api/undo` | `{serial, fix_id}` | apply/revert a whitelisted fix, returns a fresh scan |
 | POST | `/api/demo/reset` | `{}` | restore the demo fixture |
+| POST | `/api/vendor` | `{serial, key, value}` | set a whitelisted AYN setting (`catalog.VENDOR_CONTROLS`); undo via `/api/undo` with `fix_id: "vendor:<key>"` |
 | GET | `/api/updates` | `?serial=&force=1` | compare installed versions with upstream releases (needs a scan; the only call that goes online) |
 | GET | `/api/report.md` / `.json` | `?serial=` | export last scan |
 

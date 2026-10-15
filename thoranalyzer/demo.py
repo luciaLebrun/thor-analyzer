@@ -41,3 +41,22 @@ class DemoDevice:
         if value is not None:
             lines.append(f"{key}={value}")
         self.raw[section] = "\n".join(lines)
+        self._simulate_hardware(key, value)
+
+    # Mimic what AYN's service does on a real Thor. Measured 2026-10-15: fan Smart 4500 RPM /
+    # Sport 8700 RPM, GPU floor Standard 401 / High 615 MHz. Quiet and Performance are estimates.
+    FAN = {"0": ("0", "0"), "1": ("2900", "6000"), "4": ("4500", "10000"), "5": ("8700", "25000")}
+    GPU_FLOOR = {"0": "401", "1": "540", "2": "615"}
+
+    def _simulate_hardware(self, key: str, value: str | None) -> None:
+        hw = dict(l.split("=", 1) for l in self.raw.get("ayn_hw", "").splitlines() if "=" in l)
+        if key == "fan_mode" and value in self.FAN:
+            hw["fan_speed"], hw["fan_duty"] = self.FAN[value]
+            hw["fan_state"] = "0" if value == "0" else "1"
+        elif key == "performance_mode" and value in self.GPU_FLOOR:
+            hw["gpu_min_mhz"], hw["perf_prop"] = self.GPU_FLOOR[value], value
+        elif key == "percent_80_charge_limit" and value in ("0", "1"):
+            hw["charge_limit_kernel"] = value
+        else:
+            return
+        self.raw["ayn_hw"] = "\n".join(f"{k}={v}" for k, v in hw.items())

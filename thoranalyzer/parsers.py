@@ -11,6 +11,8 @@ import posixpath
 import re
 from collections import Counter, defaultdict
 
+from . import emuconfig
+
 # Side files that live next to games but are not games themselves.
 AUX_EXTS = {"cue", "m3u", "txt", "xml", "nfo", "jpg", "jpeg", "png", "sav", "srm", "state", "cfg", "ini", "dat", "sbi", "bak"}
 
@@ -461,6 +463,21 @@ def parse_roms(text: str) -> dict:
     }
 
 
+def parse_ayn_hw(text: str) -> dict:
+    """Fan PWM + GPU clock floor: readable proof that AYN's fan/performance modes took effect."""
+    kv = parse_settings(text)
+    speed, duty, period = _int(kv.get("fan_speed")), _int(kv.get("fan_duty")), _int(kv.get("fan_period"))
+    return {
+        "fan_rpm": speed,
+        "fan_duty_pct": round(duty * 100 / period) if duty is not None and period else None,
+        "fan_on": kv.get("fan_state") == "1" if kv.get("fan_state") else None,
+        "gpu_min_mhz": _int(kv.get("gpu_min_mhz")),
+        "gpu_max_mhz": _int(kv.get("gpu_max_mhz")),
+        "perf_prop": kv.get("perf_prop") or None,
+        "charge_limit_kernel": _int(kv.get("charge_limit_kernel")),
+    }
+
+
 def _thermal_with_fallback(raw: dict[str, str]) -> dict:
     t = parse_thermal(raw.get("thermal", ""))
     t["source"] = "Android thermal service"
@@ -518,5 +535,7 @@ def parse_all(raw: dict[str, str]) -> dict:
         "home": parse_home(raw.get("home", "")),
         "lockscreen_disabled": parse_lockscreen(raw.get("lockscreen", "")),
         "library": parse_roms(raw.get("roms", "")),
+        "ayn_hw": parse_ayn_hw(raw.get("ayn_hw", "")),
+        "emu_configs": emuconfig.parse(raw.get("emu_configs", "")),
         "uptime_s": int(uptime) if uptime else None,
     }
