@@ -44,7 +44,10 @@ def main() -> int:
     ap.add_argument("--version", action="version", version=f"Thor Analyzer {__version__}")
     args = ap.parse_args()
 
-    if args.scan:
+    if args.scan is not None:
+        if not args.scan:
+            print("error: --scan needs a device serial (see 'adb devices') or 'demo'", file=sys.stderr)
+            return 2
         return headless(args.scan, args.markdown)
 
     try:

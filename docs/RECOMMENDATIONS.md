@@ -23,11 +23,14 @@ bottom screen, 6000 mAh, Wi-Fi 7, BT 5.3, USB-C video out, microSD.
 Ships with **Android 13**. Linux (ROCKNIX) is also possible. ✔
 
 **How the app detects it:** `ro.soc.model` / `ro.board.platform` (`kalama` = 8 Gen 2)
-+ `MemTotal` rounded to the marketing tier.
++ `MemTotal` rounded to the marketing tier. A real Thor reports **`QCS8550`** (Qualcomm's
+embedded SKU of the 8 Gen 2), product/device `kalama`, and `ro.vendor.retro.name=Q9`. ✔ verified
 
 ## 2. Firmware
 
 - Keep the Thor OTA up to date: **Settings › System › Thor OTA › Check Version**. ✔
+- The version is in **`ro.fota.version`** (e.g. `1.0.0.377`), and the build date is in
+  `ro.build.display.id` (`Thor_V1.0.0.377_20260206_165408_user`). ✔ verified on a real unit
 - Latest version in the community changelog: **v1.0.0.377 (2026-02-08)**. ◐
   The changelog had nothing newer at research time, so your console's updater is the source of truth.
 - Why it matters: v1.0.0.360 added custom fan curves, a more aggressive Smart fan in
@@ -48,8 +51,13 @@ Vendor settings keys (Settings.System), taken from **OdinTools** for the Odin 2 
 `performance_mode` (0 Standard, 1 Performance, 2 High), `fan_mode` (0 Off, 1 Quiet,
 4 Smart, 5 Sport), `trigger_input_mode` (0 Analog, 1 Digital, 2 Both),
 `flip_button_layout` (1 = Xbox), `charging_limit_greater_than_80`, `is_charging_separation`.
-AYN reuses its Android framework across devices, so these are very likely the same on
-the Thor. That is not verified, so the app labels them "inferred" and never writes them.
+**Verified on a real Thor (fw 1.0.0.377):** `performance_mode`, `fan_mode`, `flip_button_layout`,
+`no_create_gamepad_button_layout`, `is_charging_separation` exist, plus Thor-specific
+`fan_thermal_management_area=CPU` and `is_quick_set_performance_and_fan_enable`.
+`trigger_input_mode` and `charging_limit_greater_than_80` were *not* present (they may only appear
+once changed). The value meanings are still Odin-derived, so they stay "inferred" and are never written.
+Both panels expose **60 and 120 Hz** modes (including the 3.92" bottom screen). The cap is the
+stock `peak_refresh_rate` setting.
 
 ## 4. Android settings (from the guides)
 

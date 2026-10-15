@@ -37,9 +37,10 @@ REFERENCE_SPECS = {
     "os": "Android 13",
 }
 
-# Vendor settings keys. Taken from OdinTools (AYN Odin 2). AYN reuses its
-# framework across devices, so they are *likely* identical on the Thor but
-# this is unverified - the UI labels them "inferred".
+# Vendor settings keys. Names come from OdinTools (AYN Odin 2). On a real Thor
+# (fw 1.0.0.377) performance_mode, fan_mode, flip_button_layout,
+# no_create_gamepad_button_layout and is_charging_separation exist; the value
+# meanings are still Odin-derived, so the UI labels them "inferred".
 VENDOR_KEYS = {
     "performance_mode": {"ns": "system", "label": "Performance mode",
                          "values": {"0": "Standard", "1": "Performance (Medium)", "2": "High performance"}},
@@ -51,6 +52,9 @@ VENDOR_KEYS = {
                            "values": {"0": "Standard (Nintendo)", "1": "Xbox"}},
     "no_create_gamepad_button_layout": {"ns": "system", "label": "Controller disabled",
                                         "values": {"0": "No", "1": "Yes (Ban on use)"}},
+    "fan_thermal_management_area": {"ns": "system", "label": "Fan follows sensor", "values": {}},
+    "is_quick_set_performance_and_fan_enable": {"ns": "system", "label": "Quick performance/fan tiles", "values": {"0": "Off", "1": "On"}},
+    "end_button_behavior": {"ns": "system", "label": "Power button behaviour", "values": {}},
     "charging_limit_greater_than_80": {"ns": "system", "label": "80% charge limit",
                                        "values": {"0": "Off", "1": "On"}},
     "is_charging_separation": {"ns": "system", "label": "Charge separation (bypass)",

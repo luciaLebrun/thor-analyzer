@@ -2,27 +2,30 @@
 [ro.product.manufacturer]: [AYN]
 [ro.product.brand]: [AYN]
 [ro.product.model]: [AYN Thor]
-[ro.product.device]: [thor]
-[ro.product.name]: [thor]
-[ro.vendor.retro.name]: [Thor]
+[ro.product.device]: [kalama]
+[ro.product.name]: [kalama]
+[ro.vendor.retro.name]: [Q9]
 [ro.build.version.release]: [13]
 [ro.build.version.sdk]: [33]
 [ro.build.version.security_patch]: [2025-09-05]
 [ro.build.id]: [TKQ1.221114.001]
-[ro.build.display.id]: [Thor_V1.0.0.360_DEMO]
-[ro.build.version.incremental]: [1.0.0.360]
+[ro.build.display.id]: [Thor_V1.0.0.360_20260113_101500_user]
+[ro.fota.version]: [1.0.0.360]
+[ro.build.version.incremental]: [eng.demo.20260113]
 [ro.build.fingerprint]: [AYN/thor/thor:13/TKQ1.221114.001/1.0.0.360:user/release-keys]
 [ro.build.type]: [user]
 [ro.build.date.utc]: [1768262400]
 [ro.board.platform]: [kalama]
 [ro.soc.manufacturer]: [QTI]
-[ro.soc.model]: [SM8550]
+[ro.soc.model]: [QCS8550]
 [ro.serialno]: [DEMO0000THOR]
 [persist.sys.locale]: [fr-FR]
 @@@THOR:settings_system@@@
 screen_off_timeout=120000
 screen_brightness_mode=1
 peak_refresh_rate=120.0
+fan_thermal_management_area=CPU
+is_quick_set_performance_and_fan_enable=1
 min_refresh_rate=60.0
 performance_mode=0
 fan_mode=4
@@ -93,8 +96,8 @@ charge_full_design=6000000
 health=Good
 capacity=81
 @@@THOR:displays@@@
-  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4630946000000000001", 1080 x 1920, modeId 1, renderFrameRate 120.0, defaultModeId 1, supportedModes [{id=1, width=1080, height=1920, fps=120.0, alternativeRefreshRates=[60.0]}, {id=2, width=1080, height=1920, fps=60.0, alternativeRefreshRates=[120.0]}], density 420, type INTERNAL, state ON}
-  DisplayDeviceInfo{"Bottom Screen": uniqueId="local:4630946000000000002", 1080 x 1240, modeId 1, renderFrameRate 60.0, defaultModeId 1, supportedModes [{id=1, width=1080, height=1240, fps=60.0, alternativeRefreshRates=[]}], density 420, type INTERNAL, state ON}
+  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4630946000000000001", 1080 x 1920, modeId 2, defaultModeId 2, supportedModes [{id=1, width=1080, height=1920, fps=60.000004, alternativeRefreshRates=[120.00001]}, {id=2, width=1080, height=1920, fps=120.00001, alternativeRefreshRates=[60.000004]}], colorMode 0, density 369, type INTERNAL, state ON}
+  DisplayDeviceInfo{"Screen-2": uniqueId="local:4630946000000000002", 1080 x 1240, modeId 4, defaultModeId 3, supportedModes [{id=3, width=1080, height=1240, fps=120.00001, alternativeRefreshRates=[60.000004]}, {id=4, width=1080, height=1240, fps=60.000004, alternativeRefreshRates=[120.00001]}], colorMode 0, density 369, touch EXTERNAL, type INTERNAL, state ON}
 @@@THOR:gpu@@@
 GLES: Qualcomm, Adreno (TM) 740, OpenGL ES 3.2 V@0676.42 (GIT@demo, Ib1, 1700000000) (Date:01/12/26)
 @@@THOR:thermal@@@

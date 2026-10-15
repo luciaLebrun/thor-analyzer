@@ -451,10 +451,13 @@ function viewDevice() {
   const id = s.identity, hw = s.hardware, b = s.battery, t = s.thermal;
   const up = s.uptime_s ? `${Math.floor(s.uptime_s / 86400)}d ${Math.floor((s.uptime_s % 86400) / 3600)}h` : null;
   const cpuRows = (hw.cpu || []).map((c) => `<tr><td>${esc(c.policy)}</td><td class="mono">${esc(c.cpus)}</td><td>${esc(c.governor)}</td>
-    <td>${c.cap_mhz ?? "?"} / ${c.max_mhz ?? "?"} MHz <div class="bar ${c.cap_mhz < c.max_mhz ? "warn" : "success"}" style="margin-top:4px;width:120px"><span style="width:${pct(c.cap_mhz, c.max_mhz)}%"></span></div></td></tr>`).join("");
-  const displays = (s.displays || []).map((d) => `<div class="card subtle tile"><div class="label">${icon("monitor")}${esc(d.name)}</div>
-    <div class="value">${d.width && d.height ? `${Math.max(d.width, d.height)}×${Math.min(d.width, d.height)}` : "?"}${d.fps ? ` @ ${d.fps} Hz` : ""}</div>
-    <div class="sub">${d.supported_fps.length ? "Modes: " + d.supported_fps.join(" / ") + " Hz" : ""}${d.density ? ` · ${d.density} dpi` : ""}</div></div>`).join("");
+    <td>${c.cap_mhz == null ? `<span class="muted" title="scaling_max_freq is root-only on this firmware">restricted</span> / ${c.max_mhz ?? "?"} MHz`
+      : `${c.cap_mhz} / ${c.max_mhz ?? "?"} MHz <div class="bar ${c.cap_mhz < c.max_mhz ? "warn" : "success"}" style="margin-top:4px;width:120px"><span style="width:${pct(c.cap_mhz, c.max_mhz)}%"></span></div>`}</td></tr>`).join("");
+  const ROLE = { top: 'Top screen · 6" AMOLED', bottom: 'Bottom screen · 3.92" OLED' };
+  const peak = parseFloat(s.settings.system.peak_refresh_rate);
+  const displays = (s.displays || []).map((d) => `<div class="card subtle tile"><div class="label">${icon("monitor")}${esc(ROLE[d.role] || d.name)}</div>
+    <div class="value">${d.width && d.height ? `${Math.max(d.width, d.height)}×${Math.min(d.width, d.height)}` : "?"}</div>
+    <div class="sub">${d.supported_fps.length ? "Supports " + d.supported_fps.join(" / ") + " Hz" : ""}${peak ? ` · capped at ${peak} Hz` : ""}${d.fps ? ` · ${d.fps} Hz at scan time${d.state === "OFF" ? " (screen off)" : ""}` : ""}${d.density ? ` · ${d.density} dpi` : ""}</div></div>`).join("");
   const storageBars = [["Internal", s.storage.data], ...s.storage.external.map((e) => ["microSD " + e.uuid, e])].filter((x) => x[1]).map(([n, d]) => {
     const p = pct(d.used_kb, d.total_kb);
     return `<div style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><span>${esc(n)}</span>
@@ -466,13 +469,13 @@ function viewDevice() {
     <div class="grid c2" style="align-items:start">
       <div class="card"><div class="card-head">${icon("shield")}<h3>System</h3></div>${kv([
         ["Model", displayName(id)], ["Variant", hw.variant ? `Thor ${hw.variant}` : "Unknown"],
-        ["Firmware", id.firmware_version ? `v${id.firmware_version}` : "Not detected"],
+        ["Firmware", id.firmware_version ? `v${id.firmware_version}${id.firmware_date ? ` (built ${id.firmware_date})` : ""}` : "Not detected"],
         ["Latest known", `v${a.latest_firmware.version} (${a.latest_firmware.date})`],
         ["Android", `${id.android} (API ${id.sdk})`], ["Security patch", id.security_patch], ["Build", id.display_id],
         ["Build type", id.build_type], ["Kernel", id.kernel], ["Uptime", up],
         ["Fingerprint", `<span class="mono">${esc(id.fingerprint)}</span>`, true]])}</div>
       <div class="card"><div class="card-head">${icon("cpu")}<h3>Chip & memory</h3></div>${kv([
-        ["SoC", `${hw.soc_name} (${hw.soc_model || "?"})`], ["Platform", hw.platform],
+        ["SoC", `${hw.soc_name} (${hw.soc_raw || hw.soc_model || "?"})`], ["Platform", hw.platform],
         ["GPU", hw.gpu.renderer], ["GPU driver", hw.gpu.driver ? `Qualcomm V@${hw.gpu.driver}` : ""], ["OpenGL", hw.gpu.gl_version],
         ["RAM", hw.ram_kb ? `${hw.ram_gb} GB (${(hw.ram_kb / 1024 / 1024).toFixed(1)} GiB usable)` : ""]])}
         ${cpuRows ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Cluster</th><th>CPUs</th><th>Governor</th><th>Cap / max</th></tr></thead><tbody>${cpuRows}</tbody></table></div>` : ""}</div>
@@ -483,13 +486,14 @@ function viewDevice() {
       <div class="card"><div class="card-head">${icon("battery")}<h3>Battery</h3></div>
         ${b.level != null ? `<div class="bar ${b.level < 20 ? "fail" : "success"}" style="height:12px;margin-bottom:12px"><span style="width:${b.level}%"></span></div>` : ""}
         ${kv([["Level", b.level != null ? b.level + "%" : null], ["Status", b.status], ["Health", b.health],
-          ["Capacity", b.soh_pct ? b.soh_pct + "% of design" : null], ["Cycles", b.cycle_count],
+          ["Capacity", b.soh_pct ? b.soh_pct + "% of design" : (b.wear_tracked === false ? "Not reported by the battery gauge" : null)], ["Cycles", b.cycle_count],
           ["Temperature", b.temperature_c != null ? b.temperature_c.toFixed(1) + " °C" : null],
           ["Voltage", b.voltage_mv ? (b.voltage_mv / 1000).toFixed(2) + " V" : null], ["Plugged", b.plugged.join(", ") || "No"]])}</div>
       <div class="card"><div class="card-head">${icon("disk")}<h3>Storage</h3></div>${storageBars || '<p class="muted">No storage info.</p>'}</div>
     </div>
     <div class="card" style="margin-top:16px"><div class="card-head">${icon("thermo")}<h3>Thermals</h3>
       ${t.status_label ? `<span class="badge ${t.status ? "warn" : "pass"}">Throttling: ${esc(t.status_label)}</span>` : ""}</div>
+      ${t.source && temps ? `<p class="small muted">Source: ${esc(t.source)}</p>` : ""}
       ${temps ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Sensor</th><th>Type</th><th>Value</th></tr></thead><tbody>${temps}</tbody></table></div>` : '<p class="muted">No thermal data exposed.</p>'}</div>`;
 }
 

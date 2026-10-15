@@ -24,6 +24,15 @@ SOC_NAMES = {
     "SM8475": "Snapdragon 8+ Gen 1",
 }
 PLATFORM_SOC = {"kalama": "SM8550", "kona": "SM8250", "pineapple": "SM8650", "taro": "SM8475"}
+# AYN uses Qualcomm's embedded/IoT SKUs: a real Thor reports ro.soc.model=QCS8550.
+QCS_TO_SM = {"QCS8550": "SM8550", "QCS8250": "SM8250", "QCS8650": "SM8650"}
+
+
+def normalize_soc(props: dict[str, str]) -> tuple[str, str]:
+    """Return (SM-equivalent model used for logic, raw model as reported)."""
+    raw = props.get("ro.soc.model", "")
+    sm = QCS_TO_SM.get(raw, raw) or PLATFORM_SOC.get(props.get("ro.board.platform", ""), "")
+    return sm, raw or sm
 
 BATTERY_STATUS = {1: "Unknown", 2: "Charging", 3: "Discharging", 4: "Not charging", 5: "Full"}
 BATTERY_HEALTH = {1: "Unknown", 2: "Good", 3: "Overheat", 4: "Dead", 5: "Over voltage", 6: "Failure", 7: "Cold"}
@@ -72,13 +81,21 @@ def _float(v, default=None):
         return default
 
 
-def find_firmware_version(props: dict[str, str]) -> tuple[str | None, str | None]:
-    """AYN stores its OTA version in a vendor prop (Odin 2: ro.build.odin2.ota.version).
+FIRMWARE_PROPS = ("ro.fota.version",)  # verified on a Thor (v1.0.0.377)
+BUILD_DATE_RE = re.compile(r"_(20\d{2})(\d{2})(\d{2})_")
 
-    The Thor's exact key is not documented publicly, so we look for any
-    `*ota.version*` prop first, then fall back to build ids that contain a
-    four-part version like 1.0.0.377.
+
+def find_firmware_version(props: dict[str, str]) -> tuple[str | None, str | None]:
+    """AYN stores its OTA version in a vendor prop.
+
+    Thor: ro.fota.version (verified). Odin 2: ro.build.odin2.ota.version.
+    Fallback: any `*ota.version*` prop, then build ids containing a four-part
+    version like 1.0.0.377 (ro.build.display.id = Thor_V1.0.0.377_20260206_...).
     """
+    for key in FIRMWARE_PROPS:
+        m = VERSION4_RE.search(props.get(key, ""))
+        if m:
+            return m.group(0), key
     ordered = sorted(props, key=lambda k: (0 if "ota" in k and "version" in k else
                                            1 if k.startswith("ro.vendor.retro") else
                                            2 if k == "ro.build.display.id" else 3))
@@ -110,6 +127,8 @@ def parse_identity(props: dict[str, str], uname: str = "") -> dict:
         "build_type": props.get("ro.build.type", ""),
         "build_date_utc": _int(props.get("ro.build.date.utc")),
         "firmware_version": fw,
+        "firmware_date": "-".join(BUILD_DATE_RE.search(props.get("ro.build.display.id", "")).groups())
+        if BUILD_DATE_RE.search(props.get("ro.build.display.id", "")) else None,
         "firmware_prop": fw_key,
         "kernel": uname.strip(),
         "serialno": props.get("ro.serialno", ""),
@@ -185,6 +204,14 @@ def parse_gpu(text: str) -> dict:
     }
 
 
+def _display_role(res) -> str | None:
+    """Thor panels: 1080x1920 top (6"), 1080x1240 bottom (3.92"). System names are generic."""
+    if not res:
+        return None
+    dims = {int(res.group(1)), int(res.group(2))}
+    return "top" if dims == {1080, 1920} else "bottom" if dims == {1080, 1240} else None
+
+
 def parse_displays(text: str) -> list[dict]:
     displays, seen = [], set()
     for line in (text or "").splitlines():
@@ -207,6 +234,7 @@ def parse_displays(text: str) -> list[dict]:
             m = re.search(r"\{id=%s, [^}]*?fps=([\d.]+)" % mode.group(1), line)
             current_fps = round(float(m.group(1))) if m else None
         dtype = re.search(r"type (\w+)", line)
+        state = re.search(r"state (\w+)", line)
         density = re.search(r"density (\d+)", line)
         displays.append({
             "name": name.group(1) if name else "Display",
@@ -217,6 +245,8 @@ def parse_displays(text: str) -> list[dict]:
             "supported_fps": fps_list,
             "type": dtype.group(1) if dtype else "",
             "density": int(density.group(1)) if density else None,
+            "state": state.group(1) if state else "",
+            "role": _display_role(res),
         })
     return displays
 
@@ -277,8 +307,10 @@ def parse_battery(dumpsys: str, sysfs: str) -> dict:
         "voltage_mv": _int(kv.get("voltage")),
         "technology": kv.get("technology"),
         "plugged": plugged,
-        "cycle_count": _int(fs.get("cycle_count")),
-        "soh_pct": round(full * 100 / design) if full and design else None,
+        "cycle_count": _int(fs.get("cycle_count")) or None,
+        # Some gauges never learn wear: full == design and 0 cycles are placeholders (seen on a real Thor).
+        "soh_pct": round(full * 100 / design) if full and design and not (full == design and not _int(fs.get("cycle_count"))) else None,
+        "wear_tracked": bool(full and design and (full != design or _int(fs.get("cycle_count")))),
     }
 
 
@@ -300,6 +332,33 @@ def parse_thermal(text: str) -> dict:
                 "status": int(m.group(4)),
             })
     return {"status": status, "status_label": THERMAL_STATUS.get(status) if status is not None else None, "temps": temps}
+
+
+# Kernel thermal zones, used when the thermal HAL reports nothing (seen on a real
+# Thor: "HAL Ready: false"). type prefix -> group label. Unlisted zones are ignored.
+ZONE_GROUPS = [("cpu", "CPU"), ("gpuss", "GPU"), ("ddr", "Memory"), ("battery", "Battery"),
+               ("skin", "Skin"), ("xo-therm", "Board"), ("usb-therm", "USB port"), ("sys-therm", "Board")]
+
+
+def parse_thermal_zones(text: str) -> list[dict]:
+    """Max temperature per group from `type|millidegrees` lines."""
+    groups: dict[str, dict] = {}
+    for line in (text or "").splitlines():
+        name, _, raw = line.partition("|")
+        v = _int(raw)
+        if v is None:
+            continue
+        c = v / 1000 if abs(v) >= 1000 else float(v)
+        if not -20 <= c <= 130:  # absent sensors read -40.96 °C or garbage
+            continue
+        label = next((g for prefix, g in ZONE_GROUPS if name.lower().startswith(prefix)), None)
+        if not label:
+            continue
+        cur = groups.get(label)
+        if not cur or c > cur["value"]:
+            groups[label] = {"name": name, "type": label, "value": round(c, 1), "status": 0}
+    order = [g for _, g in ZONE_GROUPS]
+    return sorted(groups.values(), key=lambda t: order.index(t["type"]))
 
 
 def parse_package_list(text: str) -> list[dict]:
@@ -402,12 +461,22 @@ def parse_roms(text: str) -> dict:
     }
 
 
+def _thermal_with_fallback(raw: dict[str, str]) -> dict:
+    t = parse_thermal(raw.get("thermal", ""))
+    t["source"] = "Android thermal service"
+    if not t["temps"]:
+        zones = parse_thermal_zones(raw.get("thermal_zones", ""))
+        if zones:
+            t["temps"], t["source"] = zones, "Kernel thermal zones (hottest sensor per group)"
+    return t
+
+
 def parse_all(raw: dict[str, str]) -> dict:
     """Build the full snapshot from the raw sections returned by the collector."""
     props = parse_getprop(raw.get("props", ""))
     meminfo = parse_kv_colon(raw.get("meminfo", ""))
     mem_kb = _int((meminfo.get("MemTotal") or "").split(" ")[0])
-    soc_model = props.get("ro.soc.model") or PLATFORM_SOC.get(props.get("ro.board.platform", ""), "")
+    soc_model, soc_raw = normalize_soc(props)
     storage = parse_storage(raw.get("df", ""), raw.get("volumes", ""))
     ram_gb = ram_tier_gb(mem_kb)
 
@@ -424,7 +493,8 @@ def parse_all(raw: dict[str, str]) -> dict:
         "identity": parse_identity(props, raw.get("uname", "")),
         "hardware": {
             "soc_model": soc_model,
-            "soc_name": SOC_NAMES.get(soc_model, props.get("ro.soc.model", "") or "Unknown"),
+            "soc_name": SOC_NAMES.get(soc_model, soc_raw or "Unknown"),
+            "soc_raw": soc_raw,
             "platform": props.get("ro.board.platform", ""),
             "ram_kb": mem_kb,
             "ram_gb": ram_gb,
@@ -435,7 +505,7 @@ def parse_all(raw: dict[str, str]) -> dict:
         "displays": parse_displays(raw.get("displays", "")),
         "storage": storage,
         "battery": parse_battery(raw.get("battery", ""), raw.get("battery_sysfs", "")),
-        "thermal": parse_thermal(raw.get("thermal", "")),
+        "thermal": _thermal_with_fallback(raw),
         "settings": {
             "system": parse_settings(raw.get("settings_system", "")),
             "secure": parse_settings(raw.get("settings_secure", "")),

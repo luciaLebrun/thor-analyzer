@@ -40,7 +40,12 @@ for f in cycle_count charge_full charge_full_design health capacity; do
 done
 s displays; dumpsys display | grep -E 'DisplayDeviceInfo\{' | sort -u
 s gpu; dumpsys SurfaceFlinger | grep -m 1 -E '^GLES'
-s thermal; dumpsys thermalservice | grep -E 'Thermal Status|Temperature\{' | head -n 80
+s thermal; dumpsys thermalservice | grep -E 'Thermal Status|Temperature\{|HAL Ready' | head -n 80
+s thermal_zones
+for z in /sys/class/thermal/thermal_zone*; do
+  t=$(cat $z/temp 2>/dev/null) || continue
+  echo "$(cat $z/type 2>/dev/null)|$t"
+done
 s packages_3p; pm list packages -3 -i
 s packages_disabled; pm list packages -d
 s packages_system_count; pm list packages -s | wc -l

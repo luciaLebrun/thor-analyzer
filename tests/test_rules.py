@@ -45,6 +45,8 @@ class RulesOnDemoTest(unittest.TestCase):
         self.assertEqual(f["n3ds_format"]["status"], "warn")
         self.assertEqual(f["frontend_home"]["status"], "info")
         self.assertEqual(f["battery_health"]["status"], "pass")
+        self.assertEqual(f["refresh_rate"]["current"], "Capped at 120 Hz (panels support up to 120 Hz)")
+        self.assertIn("QCS8550", f["variant"]["current"])
 
     def test_sorted_by_status(self):
         order = [f["status"] for f in self.a["findings"]]

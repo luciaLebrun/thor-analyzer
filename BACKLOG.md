@@ -7,7 +7,7 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 
 | ID | Idea | Priority | Effort | Decision |
 |---|---|---|---|---|
-| B-01 | First real-Thor validation + **settings diff** to map AYN keys | P1 | S | |
+| B-01 | First real-Thor validation + **settings diff** to map AYN keys (validation ✅ done, diff remaining) | P1 | S | |
 | B-02 | Scan **history** & score timeline | P1 | M | |
 | B-03 | **Emulator update checker** (installed vs latest GitHub release) | P1 | M | |
 | B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | |
@@ -142,11 +142,12 @@ their versions, and whether a newer recommended one exists.
 
 ---
 
-## Known limitations of v0.1 (inputs for B-01)
+## Known limitations (inputs for B-01)
 
-- No real Thor was available while building, so it was tested end-to-end against a fake adb and a synthetic fixture.
-- The firmware-version property name on the Thor is a guess (several patterns are tried).
-- Vendor keys are documented for the Odin 2, not the Thor ("inferred" badge).
+- ✅ Validated on a real Thor Pro (fw 1.0.0.377, 2026-10-15): firmware is in `ro.fota.version`, the SoC
+  reports `QCS8550` (variant detection fixed), and the vendor keys exist. Their *value meanings* are still Odin-derived.
+- Still unverified: what each `performance_mode` / `fan_mode` value means on the Thor (toggle it, rescan, compare). This is what the diff view is for.
+- The charge-limit key is unknown (there's a Quick Settings tile, but no `charging_limit*` setting until it's changed?).
 - `xyz.aethersx2.android` is shared by NetherSX2 and the abandoned AetherSX2; we can't tell them apart yet (maybe by `versionName`).
 - "Latest firmware" is v1.0.0.377 from the community changelog; newer OTAs may exist.
 

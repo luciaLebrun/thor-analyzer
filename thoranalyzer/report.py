@@ -30,7 +30,7 @@ def to_markdown(snapshot: dict, analysis: dict, redact: bool = True) -> str:
         f"| Model | {display_name(ident)} ({hw.get('variant') or 'variant unknown'}) |",
         f"| Firmware | {('v' + ident['firmware_version']) if ident.get('firmware_version') else ident.get('display_id') or '?'} |",
         f"| Android | {ident['android']} (API {ident['sdk']}), patch {ident['security_patch']} |",
-        f"| SoC | {hw['soc_name']} ({hw['soc_model']}) |",
+        f"| SoC | {hw['soc_name']} ({hw.get('soc_raw') or hw['soc_model']}) |",
         f"| RAM | {hw.get('ram_gb') or '?'} GB |",
     ]
     data = snapshot["storage"].get("data")

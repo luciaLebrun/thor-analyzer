@@ -26,10 +26,13 @@ class DemoSnapshotTest(unittest.TestCase):
         self.assertEqual(i["android"], "13")
         self.assertEqual(i["sdk"], 33)
         self.assertEqual(i["firmware_version"], "1.0.0.360")
+        self.assertEqual(i["firmware_prop"], "ro.fota.version")
+        self.assertEqual(i["firmware_date"], "2026-01-13")
 
     def test_hardware_variant(self):
         hw = self.s["hardware"]
         self.assertEqual(hw["soc_model"], "SM8550")
+        self.assertEqual(hw["soc_raw"], "QCS8550")  # what a real Thor reports
         self.assertEqual(hw["soc_name"], "Snapdragon 8 Gen 2")
         self.assertEqual(hw["ram_gb"], 12)
         self.assertEqual(hw["variant"], "Pro")
@@ -43,6 +46,7 @@ class DemoSnapshotTest(unittest.TestCase):
         self.assertEqual(len(d), 2)
         self.assertEqual((d[0]["fps"], d[1]["fps"]), (120, 60))
         self.assertEqual(d[0]["supported_fps"], [60, 120])
+        self.assertEqual([x["role"] for x in d], ["top", "bottom"])
 
     def test_battery_and_thermal(self):
         b = self.s["battery"]
@@ -113,6 +117,35 @@ class EdgeCaseTest(unittest.TestCase):
             "ro.build.thor.ota.version": "1.0.0.377",
         })
         self.assertEqual((fw, key), ("1.0.0.377", "ro.build.thor.ota.version"))
+
+    def test_real_thor_props(self):
+        # Values captured from a real AYN Thor Pro on firmware 1.0.0.377.
+        props = {"ro.soc.model": "QCS8550", "ro.board.platform": "kalama", "ro.fota.version": "1.0.0.377",
+                 "ro.build.display.id": "Thor_V1.0.0.377_20260206_165408_user"}
+        self.assertEqual(parsers.normalize_soc(props), ("SM8550", "QCS8550"))
+        self.assertEqual(parsers.find_firmware_version(props), ("1.0.0.377", "ro.fota.version"))
+        self.assertEqual(parsers.parse_identity(props)["firmware_date"], "2026-02-06")
+        self.assertEqual(parsers.guess_variant("SM8550", parsers.ram_tier_gb(11535400), None), "Pro")
+
+    def test_thermal_zone_fallback(self):
+        # Real Thor: thermal HAL not ready, kernel zones readable (millidegrees).
+        raw = {"thermal": "Thermal Status: 0\nHAL Ready: false",
+               "thermal_zones": "cpu-0-1|39400\ncpuss-1|38200\ngpuss-4|35200\nddr|36200\nsocd|72\n"
+                                "wls-therm|-40960\nbattery|27000\nxo-therm|34071\nnot-a-number|abc"}
+        t = parsers.parse_all(raw)["thermal"]
+        got = {x["type"]: (x["name"], x["value"]) for x in t["temps"]}
+        self.assertEqual(got["CPU"], ("cpu-0-1", 39.4))
+        self.assertEqual(got["GPU"], ("gpuss-4", 35.2))
+        self.assertEqual(set(got), {"CPU", "GPU", "Memory", "Battery", "Board"})  # socd & wls-therm dropped
+        self.assertEqual(t["status"], 0)
+        self.assertIn("Kernel", t["source"])
+
+    def test_battery_gauge_placeholder(self):
+        # Real Thor: charge_full == design and 0 cycles -> wear not tracked, don't claim 100 %.
+        b = parsers.parse_battery("level: 28\nhealth: 2", "cycle_count=0\ncharge_full=5938000\ncharge_full_design=5938000")
+        self.assertIsNone(b["soh_pct"])
+        self.assertIsNone(b["cycle_count"])
+        self.assertFalse(b["wear_tracked"])
 
     def test_firmware_absent(self):
         self.assertEqual(parsers.find_firmware_version({"ro.build.display.id": "TKQ1.221114.001"}), (None, None))

@@ -75,7 +75,8 @@ def check_firmware(s: dict) -> list[dict]:
         v = catalog.VARIANTS[variant]
         out.append(finding(
             "variant", "firmware", f"Hardware variant: Thor {variant}", "info",
-            current=f'{hw["soc_name"]}, {hw["ram_gb"]} GB RAM',
+            current=f'{hw["soc_name"]} ({hw.get("soc_raw") or hw["soc_model"]}), {hw["ram_gb"]} GB RAM',
+            recommended=f'Thor {variant}: {v["ram"]} GB RAM, {v["storage"]}',
             why=("The Lite (Snapdragon 865) needs lighter settings: lighter RetroArch cores, conservative Switch/Wii U/PC."
                  if variant == "Lite" else
                  f"Snapdragon 8 Gen 2 + {v['ram']} GB: every guide recommendation applies, including Switch and PS2 upscaling."),
@@ -176,14 +177,16 @@ def check_performance(s: dict) -> list[dict]:
                  "install the build Eden marks as recommended, but keep the stock driver for games that prefer it."),
             source="junub"))
 
-    for d in s.get("displays") or []:
-        if d.get("fps") == 120:
-            out.append(finding(
-                "refresh_rate", "performance", f'{d["name"]} runs at 120 Hz', "info",
-                current=f'{d["width"]}×{d["height"]} @ {d["fps"]} Hz',
-                why="120 Hz is smooth but costs battery. If you see tearing on the bottom screen, go back to 60 Hz.",
-                source="junub"))
-            break
+    peak = _float(s["settings"]["system"].get("peak_refresh_rate"))
+    max_supported = max((f for d in s.get("displays") or [] for f in d.get("supported_fps", [])), default=None)
+    if peak:
+        out.append(finding(
+            "refresh_rate", "performance", "Refresh-rate setting", "info",
+            current=f"Capped at {peak:g} Hz" + (f" (panels support up to {max_supported} Hz)" if max_supported else ""),
+            recommended="120 Hz for smoothness · 60 Hz for battery life or if the bottom screen tears",
+            why="Both Thor panels expose 60 and 120 Hz modes. Android switches between them dynamically up to this cap. "
+                "120 Hz feels smoother in menus and 120 Hz-capable games but drains the battery faster.",
+            how=["Quick settings → refresh-rate tile, or Settings → Display → Smooth display"], source="junub"))
     return out
 
 
