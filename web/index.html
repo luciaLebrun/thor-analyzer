@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thor Analyzer</title>
+  <meta name="description" content="Audit your AYN Thor over adb and compare it to community best practice.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Thor Analyzer home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="2" width="22" height="13" rx="3" fill="var(--accent)"/><rect x="8" y="5" width="16" height="7" rx="1" fill="var(--bg)" opacity=".9"/><rect x="5" y="17" width="22" height="13" rx="3" fill="var(--fg)" opacity=".85"/><rect x="11" y="19.5" width="10" height="7.5" rx="1" fill="var(--bg)" opacity=".9"/><circle cx="8.3" cy="22" r="1.4" fill="var(--bg)"/><circle cx="24" cy="21" r="1" fill="var(--bg)"/><circle cx="24" cy="24.5" r="1" fill="var(--bg)"/></svg>
+      Thor Analyzer
+    </a>
+    <span class="spacer"></span>
+    <div class="device-select" id="deviceSelect" title="Connected consoles">
+      <span class="dot" id="deviceDot"></span>
+      <select id="deviceList" aria-label="Choose a console"></select>
+    </div>
+    <button class="btn primary" id="scanBtn" type="button"></button>
+    <button class="btn icon ghost" id="helpBtn" type="button" title="Open the tutorial" aria-label="Open the tutorial"></button>
+    <button class="btn icon ghost" id="themeBtn" type="button" title="Toggle theme" aria-label="Toggle light/dark theme"></button>
+  </header>
+  <div class="offline hidden" id="offline" role="alert">
+    <b>Thor Analyzer server not reachable.</b> Restart it in a terminal that stays open:
+    <code>cd ~/thor-analyzer &amp;&amp; python3 thor_analyzer.py</code> · this page reconnects automatically.
+  </div>
+  <div class="shell">
+    <nav class="sidenav" id="nav" aria-label="Sections"></nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Stand-in for the real adb binary, used by the test-suite.
+
+It emulates one USB Thor (serial FAKE123) whose scan output is the demo
+fixture, plus an 'unauthorized' device. Settings writes persist in a JSON
+file pointed to by FAKE_ADB_STATE so fix/undo round-trips can be tested.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "demo_thor.txt"
+STATE = Path(os.environ.get("FAKE_ADB_STATE", "/tmp/fake-adb-state.json"))
+
+
+def load():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save(d):
+    STATE.write_text(json.dumps(d))
+
+
+def main(argv):
+    serial = None
+    if argv[:1] == ["-s"]:
+        serial, argv = argv[1], argv[2:]
+    cmd = argv[0] if argv else ""
+    if cmd == "version":
+        print("Android Debug Bridge version 1.0.41\nVersion 36.0.0-fake\nInstalled as /fake/adb")
+        return 0
+    if cmd == "devices":
+        print("List of devices attached")
+        print("FAKE123                device usb:1-4 product:thor model:AYN_Thor device:thor transport_id:1")
+        print("UNAUTH9                unauthorized usb:1-5 transport_id:2")
+        return 0
+    if cmd == "connect":
+        print(f"connected to {argv[1]}")
+        return 0
+    if cmd == "pair":
+        if argv[2] != "123456":
+            print("Failed: Wrong password or connection was dropped.")
+            return 1
+        print(f"Successfully paired to {argv[1]} [guid=adb-FAKE]")
+        return 0
+    if cmd == "disconnect":
+        print(f"disconnected {argv[1]}")
+        return 0
+    if cmd == "mdns":
+        print("List of discovered mdns services")
+        print("adb-FAKE123-abc\t_adb-tls-connect._tcp\t192.168.0.50:41235")
+        print("adb-FAKE123-abc\t_adb-tls-pairing._tcp\t192.168.0.50:37199")
+        return 0
+    if cmd == "push":
+        print(f"{argv[1]}: 1 file pushed.")
+        return 0
+    if cmd == "shell":
+        line = argv[1]
+        state = load()
+        m = re.match(r"settings get (\w+) (\S+)$", line)
+        if m:
+            print(state.get(f"{m.group(1)}/{m.group(2)}", "null"))
+            return 0
+        m = re.match(r"settings put (\w+) (\S+) (\S+)$", line)
+        if m:
+            state[f"{m.group(1)}/{m.group(2)}"] = m.group(3)
+            save(state)
+            return 0
+        m = re.match(r"settings delete (\w+) (\S+)$", line)
+        if m:
+            state.pop(f"{m.group(1)}/{m.group(2)}", None)
+            save(state)
+            return 0
+        if line.startswith("sh /data/local/tmp/thor-analyzer-scan.sh"):
+            text = FIXTURE.read_text()
+            for key, value in state.items():  # reflect writes in the next scan
+                ns, k = key.split("/", 1)
+                text = re.sub(rf"(?m)^{re.escape(k)}=.*$", f"{k}={value}", text)
+            sys.stdout.write(text)
+            return 0
+        print(f"/system/bin/sh: {line}: not found", file=sys.stderr)
+        return 127
+    print(f"fake adb: unsupported {argv}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

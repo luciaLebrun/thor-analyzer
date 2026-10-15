@@ -1,0 +1,220 @@
+@@@THOR:props@@@
+[ro.product.manufacturer]: [AYN]
+[ro.product.brand]: [AYN]
+[ro.product.model]: [AYN Thor]
+[ro.product.device]: [thor]
+[ro.product.name]: [thor]
+[ro.vendor.retro.name]: [Thor]
+[ro.build.version.release]: [13]
+[ro.build.version.sdk]: [33]
+[ro.build.version.security_patch]: [2025-09-05]
+[ro.build.id]: [TKQ1.221114.001]
+[ro.build.display.id]: [Thor_V1.0.0.360_DEMO]
+[ro.build.version.incremental]: [1.0.0.360]
+[ro.build.fingerprint]: [AYN/thor/thor:13/TKQ1.221114.001/1.0.0.360:user/release-keys]
+[ro.build.type]: [user]
+[ro.build.date.utc]: [1768262400]
+[ro.board.platform]: [kalama]
+[ro.soc.manufacturer]: [QTI]
+[ro.soc.model]: [SM8550]
+[ro.serialno]: [DEMO0000THOR]
+[persist.sys.locale]: [fr-FR]
+@@@THOR:settings_system@@@
+screen_off_timeout=120000
+screen_brightness_mode=1
+peak_refresh_rate=120.0
+min_refresh_rate=60.0
+performance_mode=0
+fan_mode=4
+trigger_input_mode=0
+flip_button_layout=0
+no_create_gamepad_button_layout=0
+charging_limit_greater_than_80=0
+is_charging_separation=0
+vibrate_on=1
+@@@THOR:settings_secure@@@
+navigation_mode=2
+default_input_method=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+enabled_accessibility_services=
+@@@THOR:settings_global@@@
+adb_enabled=1
+adb_wifi_enabled=1
+development_settings_enabled=1
+window_animation_scale=1.0
+transition_animation_scale=1.0
+animator_duration_scale=1.0
+zen_mode=0
+stay_on_while_plugged_in=0
+@@@THOR:meminfo@@@
+MemTotal:       11683912 kB
+MemFree:         3021228 kB
+MemAvailable:    6512340 kB
+@@@THOR:cpuinfo@@@
+      1 Hardware	: Qualcomm Technologies, Inc KALAMA
+@@@THOR:cpufreq@@@
+policy0|0 1 2|walt|2016000|2016000|1324800
+policy3|3 4 5 6|walt|2803200|2803200|1555200
+policy7|7|walt|3187200|2803200|2803200
+@@@THOR:uname@@@
+Linux localhost 5.15.94-android13-8-gdemo #1 SMP PREEMPT Mon Jan 12 10:00:00 CST 2026 aarch64 Toybox
+@@@THOR:uptime@@@
+183245.12 1203911.55
+@@@THOR:df@@@
+Filesystem       1K-blocks      Used Available Use% Mounted on
+/dev/root          1007672    997244     10428  99% /
+tmpfs              5841956      2140   5839816   1% /dev
+/dev/block/dm-48 238762128 171206404  67424412  72% /data
+/dev/fuse        238762128 171206404  67424412  72% /storage/emulated
+/dev/fuse        499560448 312004608 187555840  63% /storage/6A2B-1C3D
+@@@THOR:volumes@@@
+private mounted null
+emulated;0 mounted null
+public:179,1 mounted 6A2B-1C3D
+@@@THOR:battery@@@
+Current Battery Service state:
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  Max charging current: 3000000
+  Max charging voltage: 9000000
+  Charge counter: 4900000
+  status: 2
+  health: 2
+  present: true
+  level: 81
+  scale: 100
+  voltage: 4182
+  temperature: 336
+  technology: Li-poly
+@@@THOR:battery_sysfs@@@
+cycle_count=112
+charge_full=5730000
+charge_full_design=6000000
+health=Good
+capacity=81
+@@@THOR:displays@@@
+  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4630946000000000001", 1080 x 1920, modeId 1, renderFrameRate 120.0, defaultModeId 1, supportedModes [{id=1, width=1080, height=1920, fps=120.0, alternativeRefreshRates=[60.0]}, {id=2, width=1080, height=1920, fps=60.0, alternativeRefreshRates=[120.0]}], density 420, type INTERNAL, state ON}
+  DisplayDeviceInfo{"Bottom Screen": uniqueId="local:4630946000000000002", 1080 x 1240, modeId 1, renderFrameRate 60.0, defaultModeId 1, supportedModes [{id=1, width=1080, height=1240, fps=60.0, alternativeRefreshRates=[]}], density 420, type INTERNAL, state ON}
+@@@THOR:gpu@@@
+GLES: Qualcomm, Adreno (TM) 740, OpenGL ES 3.2 V@0676.42 (GIT@demo, Ib1, 1700000000) (Date:01/12/26)
+@@@THOR:thermal@@@
+Thermal Status: 0
+	Temperature{mValue=41.3, mType=0, mName=cpu-1-0, mStatus=0}
+	Temperature{mValue=39.8, mType=1, mName=gpuss-0, mStatus=0}
+	Temperature{mValue=33.6, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=36.2, mType=3, mName=skin-msm-therm, mStatus=0}
+	Temperature{mValue=41.3, mType=0, mName=cpu-1-0, mStatus=0}
+@@@THOR:packages_3p@@@
+package:com.retroarch.aarch64  installer=dev.imranr.obtainium
+package:dev.imranr.obtainium  installer=com.google.android.packageinstaller
+package:me.magnum.melondualds  installer=dev.imranr.obtainium
+package:org.azahar_emu.azahar  installer=dev.imranr.obtainium
+package:io.github.lime3ds.android  installer=com.google.android.packageinstaller
+package:xyz.aethersx2.android  installer=dev.imranr.obtainium
+package:org.ppsspp.ppsspp  installer=com.android.vending
+package:org.dolphinemu.dolphinemu  installer=dev.imranr.obtainium
+package:org.yuzu.yuzu_emu  installer=com.google.android.packageinstaller
+package:rip.moth.cocoonshell  installer=dev.imranr.obtainium
+package:pl.solidexplorer2  installer=com.android.vending
+package:com.limelight.noir  installer=dev.imranr.obtainium
+package:com.spotify.music  installer=com.android.vending
+@@@THOR:packages_disabled@@@
+package:com.android.egg
+@@@THOR:packages_system_count@@@
+287
+@@@THOR:package_details@@@
+  Package [com.retroarch.aarch64] (a1):
+    versionCode=1673 minSdk=21 targetSdk=29
+    versionName=1.21.0
+    firstInstallTime=2025-11-02 14:10:11
+    lastUpdateTime=2026-09-30 19:02:45
+    installerPackageName=dev.imranr.obtainium
+  Package [dev.imranr.obtainium] (a2):
+    versionCode=1301 minSdk=24 targetSdk=35
+    versionName=1.3.0
+    firstInstallTime=2025-11-02 13:55:02
+    lastUpdateTime=2026-08-12 09:12:00
+  Package [me.magnum.melondualds] (a3):
+    versionCode=50 minSdk=26 targetSdk=34
+    versionName=1.4.2
+    firstInstallTime=2025-11-02 14:12:40
+    lastUpdateTime=2026-07-01 18:00:00
+  Package [org.azahar_emu.azahar] (a4):
+    versionCode=2124 minSdk=29 targetSdk=35
+    versionName=2124.3
+    firstInstallTime=2025-11-02 14:13:00
+    lastUpdateTime=2026-09-15 20:20:20
+  Package [io.github.lime3ds.android] (a5):
+    versionCode=2120 minSdk=29 targetSdk=34
+    versionName=2120.3
+    firstInstallTime=2025-10-25 10:00:00
+    lastUpdateTime=2025-10-25 10:00:00
+  Package [xyz.aethersx2.android] (a6):
+    versionCode=4248 minSdk=26 targetSdk=33
+    versionName=v2.2n
+    firstInstallTime=2025-11-02 14:20:00
+    lastUpdateTime=2025-11-02 14:20:00
+  Package [org.ppsspp.ppsspp] (a7):
+    versionCode=119020 minSdk=21 targetSdk=35
+    versionName=1.19.2
+    firstInstallTime=2025-11-02 14:25:00
+    lastUpdateTime=2026-08-20 08:00:00
+  Package [org.dolphinemu.dolphinemu] (a8):
+    versionCode=2509 minSdk=21 targetSdk=34
+    versionName=2509
+    firstInstallTime=2025-11-02 14:30:00
+    lastUpdateTime=2026-09-10 08:00:00
+  Package [org.yuzu.yuzu_emu] (a9):
+    versionCode=296 minSdk=30 targetSdk=34
+    versionName=296
+    firstInstallTime=2025-10-25 10:05:00
+    lastUpdateTime=2025-10-25 10:05:00
+  Package [rip.moth.cocoonshell] (b1):
+    versionCode=300 minSdk=29 targetSdk=35
+    versionName=3.0.4
+    firstInstallTime=2026-03-01 12:00:00
+    lastUpdateTime=2026-10-01 12:00:00
+  Package [pl.solidexplorer2] (b2):
+    versionCode=200152 minSdk=21 targetSdk=34
+    versionName=2.8.52
+    firstInstallTime=2025-11-02 15:00:00
+    lastUpdateTime=2026-06-01 15:00:00
+  Package [com.limelight.noir] (b3):
+    versionCode=120 minSdk=21 targetSdk=34
+    versionName=1.2.0
+    firstInstallTime=2026-01-15 21:00:00
+    lastUpdateTime=2026-09-01 21:00:00
+  Package [com.spotify.music] (b4):
+    versionCode=900000 minSdk=24 targetSdk=34
+    versionName=9.0.80.1
+    firstInstallTime=2025-11-03 09:00:00
+    lastUpdateTime=2026-10-10 09:00:00
+@@@THOR:home@@@
+com.ayn.launcher/.Launcher
+@@@THOR:lockscreen@@@
+false
+@@@THOR:roms@@@
+ROOT|/storage/6A2B-1C3D/ROMs
+F|512|/storage/6A2B-1C3D/ROMs/nds/systeminfo.txt
+F|67108864|/storage/6A2B-1C3D/ROMs/nds/Pokemon HeartGold.nds
+F|33554432|/storage/6A2B-1C3D/ROMs/nds/Mario Kart DS.nds
+F|67108864|/storage/6A2B-1C3D/ROMs/nds/Professor Layton.nds
+F|134217728|/storage/6A2B-1C3D/ROMs/nds/Kingdom Hearts 358-2 Days.nds
+F|33554432|/storage/6A2B-1C3D/ROMs/nds/New Super Mario Bros.nds
+F|16777216|/storage/6A2B-1C3D/ROMs/nds/Advance Wars DS.zip
+F|1073741824|/storage/6A2B-1C3D/ROMs/n3ds/Zelda - A Link Between Worlds.3ds
+F|2147483648|/storage/6A2B-1C3D/ROMs/n3ds/Fire Emblem Awakening.cci
+F|1073741824|/storage/6A2B-1C3D/ROMs/n3ds/Kid Icarus Uprising.3ds
+F|734003200|/storage/6A2B-1C3D/ROMs/psx/Final Fantasy VII (Disc 1).bin
+F|120|/storage/6A2B-1C3D/ROMs/psx/Final Fantasy VII (Disc 1).cue
+F|524288000|/storage/6A2B-1C3D/ROMs/psx/Crash Bandicoot.chd
+F|4294967296|/storage/6A2B-1C3D/ROMs/ps2/Shadow of the Colossus.iso
+F|2147483648|/storage/6A2B-1C3D/ROMs/ps2/Kingdom Hearts.chd
+F|1459617792|/storage/6A2B-1C3D/ROMs/gc/Wind Waker.iso
+F|5905580032|/storage/6A2B-1C3D/ROMs/switch/Breath of the Wild.nsp
+F|16777216|/storage/6A2B-1C3D/ROMs/gba/Pokemon Emerald.gba
+F|8388608|/storage/6A2B-1C3D/ROMs/gba/Metroid Fusion.gba
+F|4194304|/storage/6A2B-1C3D/ROMs/snes/Chrono Trigger.sfc
+F|23068672000|/storage/6A2B-1C3D/ROMs/wiiu/Xenoblade Chronicles X.wua
+F|524288|/storage/6A2B-1C3D/ROMs/bios/scph1001.bin
+@@@THOR:end@@@
