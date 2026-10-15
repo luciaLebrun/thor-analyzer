@@ -76,18 +76,36 @@ AYN doesn't document its settings keys. The fan / performance / controller keys 
 using what OdinTools documented for the AYN Odin 2. They're very likely the same on the Thor,
 but not verified, so the app shows them and never changes them.
 
-## 6. One-click fixes
+## 6. Update checker
+
+**Apps & emulators › Updates › Check for updates** compares each emulator and launcher with its
+latest upstream release: GitHub releases, Dolphin's version tags, or Eden's own release feed.
+
+| Status | Meaning |
+|---|---|
+| Update available | A newer release exists. Update in Obtainium, or download the APK from the release page |
+| Probably an update | Rolling builds (e.g. DuckStation): a release came out after your last update |
+| Up to date / Ahead of release | You're current, or running a newer pre-release or nightly |
+| Play Store | Skipped; the Play Store updates it |
+
+- It's the **only feature that goes online**, and only when you click (or tick *Check after each scan*).
+- Answers are cached for 6 hours in `~/.local/share/thor-analyzer/cache`. **Check again** bypasses the cache.
+- GitHub allows 60 anonymous requests per hour. If you hit that limit, start the app with
+  `GITHUB_TOKEN=<token> python3 thor_analyzer.py` (a read-only fine-grained token is enough).
+- Results don't change the optimisation score, and they appear in the Markdown export.
+
+## 7. One-click fixes
 
 A few **stock Android** settings can be applied from the app (animation scales, screen
 timeout). Each one asks for confirmation, records the previous value, and offers **Undo**.
 Nothing else on the console is ever modified.
 
-## 7. Demo mode
+## 8. Demo mode
 
 No Thor at hand? **Explore with demo data** loads a synthetic Thor Pro with a mix of good
 and bad settings. Fixes work there too, and **Reset demo** restores it.
 
-## 8. Headless / CLI
+## 9. Headless / CLI
 
 ```bash
 python3 thor_analyzer.py --scan <serial> --markdown > report.md   # or --scan demo
@@ -95,14 +113,15 @@ python3 thor_analyzer.py --scan <serial>                           # full JSON
 python3 thor_analyzer.py --port 9000 --no-browser
 ```
 
-## 9. Privacy & safety
+## 10. Privacy & safety
 
 - Server binds to `127.0.0.1` only, rejects non-localhost `Host` headers, and only accepts JSON POSTs.
-- Nothing is uploaded. ROM file names stay on your computer.
+- Nothing is uploaded. ROM file names stay on your computer. The update checker only sends
+  public repository names to GitHub / eden-emu.dev, never anything about your device.
 - The scan script is pushed to `/data/local/tmp`, run, and deleted.
 - Markdown exports leave out the serial number.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Problem | Fix |
 |---|---|

@@ -76,6 +76,8 @@ const S = {
   advQuery: "",
   mdns: null,
   offline: false,
+  updates: null,
+  updatesLoading: false,
 };
 
 const NAV = [
@@ -186,6 +188,8 @@ async function scan(serial = S.serial) {
   try {
     S.result = await api("/api/scan", { serial });
     S.undo = new Set();
+    S.updates = null;
+    if (store.get("autoUpdates") === "1") setTimeout(() => checkUpdates(false, true), 0);
     toast(`Scan complete – score ${S.result.analysis.score.value}/100`);
   } catch (e) {
     toast(e.message, { error: true });
@@ -193,6 +197,57 @@ async function scan(serial = S.serial) {
     clearInterval(timer);
     S.scanning = false; updateScanButton(); renderNav(); render();
   }
+}
+
+// ------------------------------------------------------------------ updates (B-03)
+async function checkUpdates(force = false, quiet = false) {
+  if (!S.result || S.updatesLoading) return;
+  S.updatesLoading = true; render();
+  try {
+    S.updates = await api(`/api/updates?serial=${encodeURIComponent(S.serial)}${force ? "&force=1" : ""}`);
+    const n = S.updates.summary.update + S.updates.summary.maybe;
+    if (!quiet || n) toast(n ? `${plural(n, "update")} available` : "Everything tracked is up to date");
+  } catch (e) { toast(e.message, { error: true }); }
+  S.updatesLoading = false; render();
+}
+
+const UPD_STATUS = {
+  update: ["warn", "Update available"], maybe: ["warn", "Probably an update"], current: ["pass", "Up to date"],
+  newer: ["info", "Ahead of release"], store: ["outline", "Play Store"], error: ["fail", "Couldn't check"], unknown: ["outline", "Can't compare"],
+};
+
+const UPD_CHIP = {
+  update: (n) => `${plural(n, "update")} available`, maybe: (n) => `${n} probable`, current: (n) => `${n} up to date`,
+  newer: (n) => `${n} ahead of release`, store: (n) => `${n} via Play Store`, error: (n) => `${n} couldn't check`,
+};
+
+function updatesCard() {
+  const u = S.updates, auto = store.get("autoUpdates") === "1";
+  const head = `<div class="card-head">${icon("download")}<h3>Updates</h3>
+    <label class="row small muted" style="gap:6px;cursor:pointer"><input type="checkbox" data-toggle="auto-updates"${auto ? " checked" : ""}> Check after each scan</label>
+    <button class="btn sm${u ? "" : " primary"}" data-action="check-updates" data-force="${u ? 1 : 0}"${S.updatesLoading ? " disabled" : ""}>
+      ${S.updatesLoading ? '<span class="spinner"></span> Checking…' : `${icon("scan")} ${u ? "Check again" : "Check for updates"}`}</button></div>`;
+  if (!u) {
+    return `<div class="card">${head}<p class="muted" style="margin:0">Compares your emulators and launchers with their latest release on GitHub
+      (or the project's own server). This is the only feature that goes online. Answers are cached for 6 hours and don't affect the score.</p></div>`;
+  }
+  const sm = u.summary, pending = sm.update + sm.maybe;
+  const chips = [["update", sm.update], ["maybe", sm.maybe], ["current", sm.current], ["newer", sm.newer], ["store", sm.store], ["error", sm.error]]
+    .filter(([, n]) => n).map(([k, n]) => `<span class="badge ${UPD_STATUS[k][0]}">${UPD_CHIP[k](n)}</span>`).join(" ");
+  const rows = u.rows.map((r) => {
+    const [cls, lbl] = UPD_STATUS[r.status] || ["outline", r.status];
+    return `<tr><td><b>${esc(r.name)}</b><div class="mono muted">${esc(r.package)}</div></td>
+      <td class="mono">${esc(r.installed || "—")}</td><td class="mono">${esc(r.latest || "—")}</td><td>${esc(r.released || "—")}</td>
+      <td><span class="badge ${cls}">${lbl}</span>${r.note ? `<div class="small muted" style="margin-top:4px;max-width:280px">${esc(r.note)}</div>` : ""}</td>
+      <td style="text-align:right">${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon("ext")} Release</a>` : ""}</td></tr>`;
+  }).join("");
+  return `<div class="card">${head}
+    <div class="row" style="margin-bottom:12px">${chips || '<span class="muted small">No tracked apps installed.</span>'}</div>
+    ${u.errors.map((e) => `<div class="callout warn" style="margin-bottom:12px">${icon("alert")}<div>${esc(e)}</div></div>`).join("")}
+    ${pending && !u.has_obtainium ? `<div class="callout info" style="margin-bottom:12px">${icon("info")}<div><b>Tip:</b> Obtainium installs these updates for you
+      (and is the top recommendation for your Thor). Without it, each update is a manual APK download.</div></div>` : ""}
+    ${rows ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>App</th><th>Installed</th><th>Latest</th><th>Released</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+    <p class="small muted" style="margin:8px 0 0">Checked ${new Date(u.checked_at * 1000).toLocaleString()} · only apps with a known upstream are listed.</p></div>`;
 }
 
 // ------------------------------------------------------------------ fixes
@@ -381,7 +436,8 @@ function viewOverview() {
       ${tile("cpu", "Chip", esc(hw.soc_name), `${hw.ram_gb || "?"} GB RAM`)}
       ${tile("disk", "Storage", data ? gb(data.avail_kb) + " free" : "—", data ? `of ${gb(data.total_kb)}${s.storage.sd_card ? " · microSD ✓" : ""}` : "")}
       ${tile("battery", "Battery", s.battery.level != null ? s.battery.level + "%" : "—", [s.battery.health, s.battery.temperature_c != null ? s.battery.temperature_c.toFixed(1) + " °C" : ""].filter(Boolean).join(" · "))}
-      ${tile("grid", "Emulators", emus, `${plural(s.apps.length, "user app")}`)}
+      ${tile("grid", "Emulators", emus, `${plural(s.apps.length, "user app")}`,
+        S.updates && S.updates.summary.update + S.updates.summary.maybe ? `<span class="badge warn">${plural(S.updates.summary.update + S.updates.summary.maybe, "update")}</span>` : "")}
       ${tile("gamepad", "Games", games, `${plural(Object.keys(s.library.systems).filter((k) => k !== "bios").length, "system")}`)}
     </div>
     <div class="grid c2" style="margin-top:16px;align-items:start">
@@ -529,6 +585,7 @@ function viewApps() {
       <td>${esc((p.last_update || "").slice(0, 10))}</td></tr>`;
   }).join("");
   return `${pageHead("Apps & emulators", `${plural(s.apps.length, "user-installed app")} · ${s.system_package_count ?? "?"} system packages · ${s.disabled_packages.length} disabled.`)}
+    ${updatesCard()}
     <h3 class="cat-title">Emulator coverage</h3>
     <p class="muted">For each system: what you have, and what the community recommends on the Thor. Red means games are waiting with no emulator to run them.</p>
     <div class="grid c3">${cov}</div>
@@ -791,6 +848,7 @@ document.addEventListener("click", async (e) => {
     case "fix": return applyFix(el.dataset.fix, el.dataset.fid);
     case "undo": return undoFix(el.dataset.fix);
     case "advtab": S.advTab = el.dataset.tab; return render();
+    case "check-updates": return checkUpdates(el.dataset.force === "1");
     case "demo-reset": await api("/api/demo/reset", {}); return scan(DEMO);
     case "tutorial": return openTutorial(0);
     case "refresh": await refreshStatus(); await refreshDevices(); return renderLive();
@@ -858,10 +916,17 @@ document.addEventListener("input", (e) => {
   if (again) { again.focus(); again.setSelectionRange(pos, pos); }
 });
 
+document.addEventListener("change", (e) => {
+  if (e.target.dataset && e.target.dataset.toggle === "auto-updates") {
+    store.set("autoUpdates", e.target.checked ? "1" : "0");
+    if (e.target.checked && !S.updates) checkUpdates();
+  }
+});
+
 $("#deviceList").addEventListener("change", (e) => {
   S.serial = e.target.value || null;
   store.set("serial", S.serial || "");
-  if (S.result && S.result.serial !== S.serial) { S.result = null; render(); }
+  if (S.result && S.result.serial !== S.serial) { S.result = null; S.updates = null; render(); }
   renderDeviceSelect();
 });
 $("#scanBtn").addEventListener("click", () => scan());

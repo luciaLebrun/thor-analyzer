@@ -98,8 +98,8 @@ SYSTEMS = {
 APPS = {
     # --- Emulators -------------------------------------------------------
     "com.retroarch.aarch64": {"name": "RetroArch (AArch64)", "cat": "emulator", "systems": ["retro", "psx", "dreamcast"], "tier": "recommended"},
-    "com.retroarch": {"name": "RetroArch (Play Store)", "cat": "emulator", "systems": ["retro", "psx"], "tier": "good",
-                      "note": "The Play Store build ships fewer cores than the buildbot AArch64 build."},
+    "com.retroarch": {"name": "RetroArch (universal build)", "cat": "emulator", "systems": ["retro", "psx"], "tier": "good",
+                      "note": "Play Store or buildbot universal build; the AArch64 build (com.retroarch.aarch64) is the recommended one on the Thor."},
     "com.retroarch.ra32": {"name": "RetroArch (32-bit)", "cat": "emulator", "systems": ["retro"], "tier": "outdated",
                            "replace": "com.retroarch.aarch64", "note": "32-bit build: slower and missing cores on a 64-bit chip."},
     "me.magnum.melondualds": {"name": "WatermelonDS", "cat": "emulator", "systems": ["nds"], "tier": "recommended",
@@ -180,6 +180,57 @@ APPS = {
     "com.limelight.noir": {"name": "Artemis", "cat": "streaming", "tier": "recommended", "note": "Pair with Apollo on the PC."},
     "com.limelight": {"name": "Moonlight", "cat": "streaming", "tier": "recommended"},
     "com.valvesoftware.steamlink": {"name": "Steam Link", "cat": "streaming", "tier": "good"},
+}
+
+# Where to look for the latest version of each app (backlog B-03). Repos come from
+# the Obtainium Emulation Pack; formats were checked against the live APIs on 2026-10-15.
+_GH = lambda repo, **kw: {"type": "github", "repo": repo, **kw}
+UPDATE_SOURCES = {
+    "com.retroarch.aarch64": _GH("libretro/RetroArch"),
+    "com.retroarch": _GH("libretro/RetroArch"),
+    "me.magnum.melondualds": _GH("SapphireRhodonite/WatermelonDS"),
+    "me.magnum.melonds": _GH("rafaelvcaetano/melonDS-android"),
+    "me.magnum.melonds.nightly": _GH("rafaelvcaetano/melonDS-android", nightly=True),
+    "org.azahar_emu.azahar": _GH("azahar-emu/azahar"),
+    "org.citra.emu": _GH("weihuoya/citra"),
+    "com.github.stenzek.duckstation": _GH("stenzek/duckstation"),          # rolling 'latest' tag -> date fallback
+    "xyz.aethersx2.android": _GH("Trixarian/NetherSX2-patch"),
+    "xyz.aethersx2.tturnip": _GH("nckstwrt/NetherSX2-Turnip"),
+    "com.armsx2": _GH("ARMSX2/ARMSX2"),
+    "org.ppsspp.ppsspp": _GH("hrydgard/ppsspp"),
+    "org.ppsspp.ppssppgold": _GH("hrydgard/ppsspp"),
+    "org.dolphinemu.dolphinemu": {"type": "github_tags", "repo": "dolphin-emu/dolphin", "pattern": r"^\d{4}$"},
+    "info.cemu.cemu": _GH("SapphireRhodonite/cemu"),
+    "dev.eden.eden_emulator": {"type": "json", "url": "https://stable.eden-emu.dev/latest/release.json"},
+    "org.citron.citron_emu": _GH("citron-neo/emulator"),
+    "com.flycast.emulator": _GH("flyinghead/flycast"),
+    "aenu.aps3e": _GH("aenu1/aps3e"),
+    "net.rpcsx": _GH("RPCSX/rpcsx-ui-android"),
+    "org.vita3k.emulator": _GH("Vita3K/Vita3K-builds"),
+    "com.izzy2lost.x1box": _GH("izzy2lost/xemu"),
+    "com.winlator": _GH("brunodev85/winlator"),
+    "com.winlator.cmod": _GH("coffincolors/winlator"),
+    "com.winlator.ludashi": _GH("StevenMXZ/Winlator-Ludashi"),
+    "app.gamenative": _GH("utkarshdalal/GameNative"),
+    "gamehub.lite": _GH("Producdevity/gamehub-lite"),
+    "rip.moth.cocoonshell": _GH("inssekt/CocoonFE"),
+    "com.iisulauncher": _GH("iisu-network/iiSU"),
+    "com.magneticchen.daijishou": _GH("TapiocaFox/Daijishou"),
+    "org.pegasus_frontend.android": _GH("mmatyas/pegasus-frontend"),
+    "com.nendo.argosy": _GH("rommapp/argosy-launcher"),
+    "com.k2.consolelauncher": _GH("likeich/console-launcher"),
+    "jr.brian.home": _GH("BrianJr03/Jarngreipr"),
+    "dev.imranr.obtainium": _GH("ImranR98/Obtainium"),
+    "dev.imranr.obtainium.fdroid": _GH("ImranR98/Obtainium"),
+    "com.github.catfriend1.syncthingfork": _GH("researchxxl/syncthing-android"),
+    "it.ottaviomiele.chd": _GH("Ottavio97/CHDroid"),
+    "xyz.blacksheep.mjolnir": _GH("blacksheepmvp/mjolnir"),
+    "com.moonbench.bifrost": _GH("Pollux-MoonBench/Bifrost"),
+    "app.nanostack.pixelguide": _GH("rexmont/Pixel-Guide-Android"),
+    "com.esde.companion": _GH("RobZombie9043/es-de-companion"),
+    "de.langerhans.odintools": _GH("langerhans/OdinTools"),
+    "com.limelight.noir": _GH("ClassicOldSong/moonlight-android"),
+    "com.limelight": _GH("moonlight-stream/moonlight-android"),
 }
 
 CATEGORY_LABELS = {

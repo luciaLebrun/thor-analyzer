@@ -154,7 +154,8 @@ def check_performance(s: dict) -> list[dict]:
     if cpu:
         out.append(finding(
             "cpu_caps", "performance", "CPU clusters run at full speed", "info" if capped else "pass", "low",
-            current=", ".join(f'{c["policy"]}: {c["cap_mhz"]}/{c["max_mhz"]} MHz' for c in cpu),
+            current=", ".join(f'{c["policy"]}: {c["cap_mhz"] if c["cap_mhz"] is not None else "restricted"}/{c["max_mhz"]} MHz'
+                              for c in cpu),
             why=("Some clusters are capped below their maximum. This is normal in Standard mode or when the device is warm."
                  if capped else "No frequency caps detected.")))
 

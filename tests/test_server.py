@@ -11,6 +11,7 @@ from pathlib import Path
 
 from thoranalyzer.adb import Adb
 from thoranalyzer.server import State, make_server
+from thoranalyzer.updates import Cache
 
 FAKE_ADB = Path(__file__).resolve().parent / "fake_adb.py"
 
@@ -21,7 +22,8 @@ class ServerTest(unittest.TestCase):
         FAKE_ADB.chmod(FAKE_ADB.stat().st_mode | stat.S_IXUSR)
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ["FAKE_ADB_STATE"] = str(Path(cls.tmp.name) / "state.json")
-        cls.srv = make_server("127.0.0.1", 0, State(Adb(str(FAKE_ADB))))
+        fake_get = lambda url, token=None: {"tag_name": "v9.9.9", "html_url": "https://example/r", "published_at": "2026-10-01T00:00:00Z"}
+        cls.srv = make_server("127.0.0.1", 0, State(Adb(str(FAKE_ADB)), update_get=fake_get, update_cache=Cache(None)))
         cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
@@ -126,6 +128,18 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(st, 404)
         st, _, _ = self.req("GET", "/%2e%2e/thor_analyzer.py", raw=True)
         self.assertEqual(st, 404)
+
+    def test_updates_endpoint(self):
+        st, data, _ = self.req("GET", "/api/updates?serial=never-scanned")
+        self.assertEqual(st, 404)
+        self.req("POST", "/api/scan", {"serial": "demo"})
+        st, data, _ = self.req("GET", "/api/updates?serial=demo")
+        self.assertEqual(st, 200, data)
+        rows = {r["package"]: r for r in data["rows"]}
+        self.assertEqual(rows["org.ppsspp.ppsspp"]["status"], "store")       # demo PPSSPP came from the Play Store
+        self.assertEqual(rows["com.retroarch.aarch64"]["status"], "update")  # 1.21.0 < 9.9.9
+        st, body, _ = self.req("GET", "/api/report.md?serial=demo", raw=True)
+        self.assertIn(b"## Updates", body)
 
     def test_static(self):
         st, body, r = self.req("GET", "/", raw=True)

@@ -13,7 +13,7 @@ def _gb(kb):
     return f"{kb / 1024 / 1024:.1f} GB" if kb else "?"
 
 
-def to_markdown(snapshot: dict, analysis: dict, redact: bool = True) -> str:
+def to_markdown(snapshot: dict, analysis: dict, redact: bool = True, updates: dict | None = None) -> str:
     ident, hw = snapshot["identity"], snapshot["hardware"]
     sc = analysis["score"]
     when = datetime.fromtimestamp(analysis["generated_at"]).strftime("%Y-%m-%d %H:%M")
@@ -49,6 +49,13 @@ def to_markdown(snapshot: dict, analysis: dict, redact: bool = True) -> str:
             cur = f" — current: {f['current']}" if f.get("current") else ""
             rec = f"; recommended: {f['recommended']}" if f.get("recommended") else ""
             lines.append(f"- {ICON[f['status']]} **{f['title']}**{cur}{rec}")
+        lines.append("")
+    upd = updates
+    if upd:
+        lines += ["## Updates", ""]
+        for r in upd["rows"]:
+            if r["status"] in ("update", "maybe"):
+                lines.append(f"- ⬆️ **{r['name']}** {r['installed']} → {r['latest']} ({r['released'] or '?'})")
         lines.append("")
     lines += ["## Installed apps", ""]
     for a in snapshot.get("apps", []):

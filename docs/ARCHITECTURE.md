@@ -14,6 +14,7 @@ thoranalyzer/
   rules.py                  snapshot → findings + score + emulator coverage
   fixes.py                  whitelisted, reversible settings writes (with undo)
   demo.py                   synthetic Thor for demo mode (fixtures/demo_thor.txt)
+  updates.py                emulator update checker (B-03): GitHub releases/tags or release JSON, 6 h cache
   report.py                 Markdown export
   server.py                 http.server JSON API + static files
 web/                        index.html, app.css (Primer tokens), app.js (views, tutorial), theme.js
@@ -49,6 +50,7 @@ tests/                      unittest suite + fake_adb.py (a stand-in adb binary)
 | POST | `/api/scan` | `{serial}` | full scan → `{snapshot, analysis}` (serial `demo` = demo device) |
 | POST | `/api/fix` / `/api/undo` | `{serial, fix_id}` | apply/revert a whitelisted fix, returns a fresh scan |
 | POST | `/api/demo/reset` | `{}` | restore the demo fixture |
+| GET | `/api/updates` | `?serial=&force=1` | compare installed versions with upstream releases (needs a scan; the only call that goes online) |
 | GET | `/api/report.md` / `.json` | `?serial=` | export last scan |
 
 ## Adding a check

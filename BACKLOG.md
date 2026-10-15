@@ -9,7 +9,7 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 |---|---|---|---|---|
 | B-01 | First real-Thor validation + **settings diff** to map AYN keys (validation ✅ done, diff remaining) | P1 | S | |
 | B-02 | Scan **history** & score timeline | P1 | M | |
-| B-03 | **Emulator update checker** (installed vs latest GitHub release) | P1 | M | |
+| B-03 | **Emulator update checker** (installed vs latest GitHub release) | P1 | M | ✅ done |
 | B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | |
 | B-05 | Auto-refresh the knowledge base (Emulation Pack JSON + OTA changelog) | P1 | S | |
 | B-06 | One-click vendor fixes (performance, fan, 80 % charge limit), once B-01 verifies them | P1 | S | |
@@ -154,6 +154,6 @@ their versions, and whether a newer recommended one exists.
 ## Open questions for you
 
 1. Do you play Switch / Wii U / PC games on the Thor? (This affects what counts as a "core" system.)
-2. Should network features (B-03, B-05) be on by default or opt-in?
+2. ~~Should network features be on by default?~~ Decided with B-03: opt-in (button, plus an optional auto-check after each scan); doesn't affect the score.
 3. NAS backups (B-09): which share/protocol? (SMB on the Synology?)
 4. UI language: keep English, or French first?

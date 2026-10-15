@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, collector, fixes, parsers, report, rules
+from . import __version__, collector, fixes, parsers, report, rules, updates
 from .adb import Adb, AdbError, install_platform_tools
 from .demo import DEMO_SERIAL, DemoDevice
 
@@ -25,8 +25,10 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
 class State:
-    def __init__(self, adb: Adb | None = None):
+    def __init__(self, adb: Adb | None = None, update_get=None, update_cache=None):
         self.adb = adb or Adb()
+        self.update_get = update_get or updates.http_get_json   # injectable for tests (no network)
+        self.update_cache = update_cache
         self.demo = DemoDevice()
         self.reports: dict[str, dict] = {}   # serial -> {"snapshot", "analysis"}
         self.undo: dict[tuple[str, str], list] = {}
@@ -100,12 +102,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"devices": self.api_devices()})
             if url.path == "/api/mdns":
                 return self._json({"services": self.state.adb.mdns_services()})
+            if url.path == "/api/updates":
+                rep = self.state.reports.get(q.get("serial", ""))
+                if not rep:
+                    return self._error("Run a scan first", 404)
+                cache = self.state.update_cache if self.state.update_cache is not None else updates.Cache()
+                rep["updates"] = updates.check(rep["snapshot"]["apps"], force=q.get("force") == "1",
+                                               get=self.state.update_get, cache=cache)
+                return self._json(rep["updates"])
             if url.path in ("/api/report.md", "/api/report.json"):
                 rep = self.state.reports.get(q.get("serial", ""))
                 if not rep:
                     return self._error("Run a scan first", 404)
                 if url.path.endswith(".md"):
-                    body = report.to_markdown(rep["snapshot"], rep["analysis"]).encode()
+                    body = report.to_markdown(rep["snapshot"], rep["analysis"], updates=rep.get("updates")).encode()
                     return self._send(200, body, "text/markdown; charset=utf-8",
                                       {"Content-Disposition": 'attachment; filename="thor-report.md"'})
                 return self._send(200, json.dumps(rep, indent=2, ensure_ascii=False).encode(), "application/json",
