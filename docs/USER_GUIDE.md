@@ -107,6 +107,43 @@ findings also appear under *Recommendations › Emulator settings*.
 - **No config found?** Launch the emulator once so it creates its config file, then rescan.
 - melonDS/WatermelonDS keep settings in private app storage, which adb can't read without root.
 
+## 7b. Game library hygiene
+
+**Game library** lists problems that frontends and emulators trip over, each with the files concerned:
+
+| Check | What it catches |
+|---|---|
+| Saves match their game | A `.sav`/`.ml1`/`.srm` whose game was renamed (progress silently not loaded), or an older copy |
+| BIOS in `roms/bios` | BIOS dumps (or zipped BIOS) sitting inside system folders |
+| Formats | Files a system folder doesn't accept according to ES-DE (e.g. `.zip` in `ps2`) |
+| `.bin` without `.cue`, multi-disc without `.m3u` | Disc games that won't boot, or that show once per disc |
+| Duplicates, loose files, junk | Same game twice, files at the top of `ROMs/`, `__MACOSX` / `._` files |
+
+The scan reads folder listings 6 levels deep. Nothing is renamed or deleted by the app.
+
+## 7c. Storage
+
+**Storage** shows the biggest folders, each app's data/media/obb/cache, the Download folder
+(installers you no longer need, archives already extracted into your library), data left behind
+by uninstalled apps, and a rough estimate of what CHD / RVZ / ZIP / ZCCI compression would save.
+It's read-only: clean up with a file manager or **Settings › Apps**.
+
+## 7d. Backups
+
+**Backups** copies every emulator's saves, memory cards and save states into one dated archive on
+your computer: RetroArch, Dolphin, ARMSX2, NetherSX2, WatermelonDS/melonDS, DuckStation, PPSSPP,
+Azahar, Eden, Flycast, plus the saves kept next to your games. Locations marked *unverified path* come
+from the emulator's documentation and are simply skipped when they don't exist.
+
+- **Folder:** default `~/ThorBackups`. For your NAS, open the share in the file manager
+  (`smb://192.168.0.25/…`) and paste the path it mounts under `/run/user/1000/gvfs/`.
+- **Back up now:** about 30 s per 100 MB over Wi-Fi. Each backup is `<folder>/<model>-<serial>/<date>.tar.gz`
+  plus a `.json` manifest; a normal `tar` opens it.
+- **Restore…:** pick what to restore. The app first takes a **safety copy** of the current saves,
+  then writes the selected files back in place (they keep their owner and dates). It refuses while
+  one of the emulators involved is running, so swipe it away in Recents first. Saves created after
+  the backup are kept.
+
 ## 8. AYN controls
 
 **Device › AYN controls** switches **Performance mode** (Standard / Performance / High),
@@ -141,6 +178,8 @@ python3 thor_analyzer.py --port 9000 --no-browser
   public repository names to GitHub / eden-emu.dev, never anything about your device.
 - The scan script is pushed to `/data/local/tmp`, run, and deleted.
 - Markdown exports leave out the serial number.
+- Backups stay in the folder you choose. Game files, BIOS and emulator settings aren't included
+  (RetroArch's config holds your RetroAchievements token, so it's deliberately left out).
 
 ## 13. Troubleshooting
 

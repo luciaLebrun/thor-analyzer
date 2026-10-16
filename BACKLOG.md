@@ -16,10 +16,10 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 | B-06 | One-click vendor fixes (performance, fan, 80 % charge limit), once B-01 verifies them | P1 | S | ✅ done (performance, fan, 80 % charge limit) |
 | B-07 | **BIOS checker** by MD5 (correct dumps, right place) | P2 | S | |
 | B-08 | **Live monitor** while playing: temps, clocks, FPS, watts, as charts | P2 | M | |
-| B-09 | **Save backup** to PC/NAS (adb pull, versioned) | P2 | M | |
+| B-09 | **Save backup** to PC/NAS (adb pull, versioned) | P2 | M | ✅ done (tar over exec-out, any folder incl. a mounted NAS share, restore in place with safety copy; verified on the real Thor) |
 | B-10 | Frontend audit: Cocoon / ES-DE system → emulator mapping | P2 | M | |
-| B-11 | ROM hygiene via ES-DE `systeminfo.txt` (wrong formats, misplaced files, duplicates) | P2 | S | |
-| B-12 | Storage analyser: shader caches, orphaned emulator data, largest folders | P2 | S | |
+| B-11 | ROM hygiene via ES-DE `systeminfo.txt` (wrong formats, misplaced files, duplicates) | P2 | S | ✅ done (ES-DE extension table bundled, since real libraries often lack systeminfo.txt; plus orphan saves, BIOS, junk, .cue/.m3u) |
+| B-12 | Storage analyser: shader caches, orphaned emulator data, largest folders | P2 | S | ✅ done (read-only; one-click cleaning not included) |
 | B-13 | **Stick-drift & button test** (getevent) | P2 | M | |
 | B-14 | Usage profiles: Handheld / Docked TV / Streaming box (different targets) | P2 | M | |
 | B-15 | Fresh-Thor **setup wizard**: install the recommended APKs from the PC | P2 | L | |
@@ -35,6 +35,9 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 | B-26 | Detect **AzaharPlus** (same package id as Azahar in its "replace" build): read the app label / versionName suffix (`-A`) | P3 | S | |
 | B-27 | Verify `fan_thermal_management_area` values (CPU/GPU) with a reversible toggle; then allow switching it from the app | P2 | S | |
 | B-28 | Find the settings keys for **OLED Ultra Black** and **pixel-shift interval** (settings diff), then check them (Junub: Ultra Black on, ~300 s) | P3 | S | |
+| B-29 | Verify the *unverified* backup paths (NetherSX2, DuckStation, PPSSPP, Azahar, Eden, Flycast) on a Thor that has them | P2 | S | |
+| B-30 | Storage: optional one-click cleanup (Download installers, app caches via `pm`), with confirmation | P3 | S | |
+| B-31 | Backups: scheduled/automatic backup on connect, and pruning old backups (keep last N) | P3 | S | |
 
 ---
 

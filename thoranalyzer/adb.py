@@ -201,10 +201,26 @@ class Adb:
             raise AdbError(res.stderr.strip() or f"shell command failed ({res.returncode})")
         return res.stdout
 
-    def push(self, serial: str, local: str, remote: str) -> None:
-        res = self.run(["push", local, remote], timeout=30, serial=serial)
+    def push(self, serial: str, local: str, remote: str, timeout: float = 30) -> None:
+        res = self.run(["push", local, remote], timeout=timeout, serial=serial)
         if res.returncode != 0:
             raise AdbError(res.stderr.strip() or "adb push failed")
+
+    def exec_out_to_file(self, serial: str, command: str, dest: str, timeout: float = 900) -> int:
+        """Run `adb exec-out` (binary-safe stdout, no tty) and stream the output into `dest`. Returns bytes written."""
+        if not self.path:
+            raise AdbError("adb not found. Install platform-tools from the Connection page.")
+        argv = [self.path, "-s", check_serial(serial), "exec-out", command]
+        try:
+            with open(dest, "wb") as out:
+                res = subprocess.run(argv, stdout=out, stderr=subprocess.PIPE, timeout=timeout)
+        except subprocess.TimeoutExpired as e:
+            raise AdbError(f"adb timed out after {timeout:.0f}s (exec-out)") from e
+        except OSError as e:
+            raise AdbError(f"Could not run adb: {e}") from e
+        if res.returncode != 0:
+            raise AdbError(res.stderr.decode(errors="replace").strip() or f"exec-out failed ({res.returncode})")
+        return os.path.getsize(dest)
 
 
 def check_serial(serial: str) -> str:

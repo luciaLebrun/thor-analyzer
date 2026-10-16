@@ -18,7 +18,7 @@ from .rules_base import finding
 
 # --------------------------------------------------------------------------- specs
 RA_KEYS = [
-    "video_driver", "system_directory", "autosave_interval", "savestate_auto_save", "savestate_auto_load", "quit_press_twice",
+    "video_driver", "system_directory", "savefile_directory", "savestate_directory", "autosave_interval", "savestate_auto_save", "savestate_auto_load", "quit_press_twice",
     "cheevos_enable", "cheevos_hardcore_mode_enable",
     "input_enable_hotkey_btn", "input_enable_hotkey_axis", "input_menu_toggle_btn", "input_menu_toggle_axis",
     "input_menu_toggle_gamepad_combo", "input_exit_emulator_btn", "input_exit_emulator_axis", "input_quit_gamepad_combo",

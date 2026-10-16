@@ -15,7 +15,7 @@ import re
 import time
 from datetime import date
 
-from . import catalog, emuconfig
+from . import catalog, emuconfig, hygiene, storage
 from .catalog import APPS, FOLDER_SYSTEM, SYSTEMS, VENDOR_KEYS
 from .fixes import FIXES
 from .rules_base import finding
@@ -540,7 +540,7 @@ def check_health(s: dict) -> list[dict]:
     return out
 
 
-CHECKS = [check_firmware, check_performance, check_settings, check_apps, check_library, check_health]
+CHECKS = [check_firmware, check_performance, check_settings, check_apps, check_library, hygiene.check, check_health, storage.check]
 
 
 def score(findings: list[dict]) -> dict:
@@ -592,6 +592,7 @@ def analyse(snapshot: dict) -> dict:
         "latest_firmware": catalog.LATEST_FIRMWARE,
         "reference_specs": catalog.REFERENCE_SPECS,
         "emulator_audit": emu,
+        "storage": storage.report(snapshot),
         "vendor_controls": vendor_controls(snapshot),
         "ayn_hw": snapshot.get("ayn_hw") or {},
     }

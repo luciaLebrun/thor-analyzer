@@ -220,6 +220,39 @@ F|8388608|/storage/6A2B-1C3D/ROMs/gba/Metroid Fusion.gba
 F|4194304|/storage/6A2B-1C3D/ROMs/snes/Chrono Trigger.sfc
 F|23068672000|/storage/6A2B-1C3D/ROMs/wiiu/Xenoblade Chronicles X.wua
 F|524288|/storage/6A2B-1C3D/ROMs/bios/scph1001.bin
+F|8192|/storage/6A2B-1C3D/ROMs/nds/Mario Kart DS.sav
+F|524288|/storage/6A2B-1C3D/ROMs/nds/Pokemon HeartGold (Europe).sav
+F|734003200|/storage/6A2B-1C3D/ROMs/psx/Final Fantasy VII (Disc 2).bin
+F|120|/storage/6A2B-1C3D/ROMs/psx/Final Fantasy VII (Disc 2).cue
+F|4096|/storage/6A2B-1C3D/ROMs/gba/._Pokemon Emerald.gba
+F|4194304|/storage/6A2B-1C3D/ROMs/ps2/Bios/SCPH-70004_BIOS_V12_EUR_200.BIN
+@@@THOR:storage@@@
+#TOP
+1319036	/sdcard/Download
+19456	/sdcard/RetroArch
+335546	/sdcard/Android
+4	/sdcard/DCIM
+48000000	/storage/6A2B-1C3D/ROMs
+#DATA
+57987	/sdcard/Android/data/com.armsx2
+53645	/sdcard/Android/data/org.dolphinemu.dolphinemu
+3145728	/sdcard/Android/data/org.yuzu.yuzu_emu
+119	/sdcard/Android/data/com.retroarch.aarch64
+#MEDIA
+207992	/sdcard/Android/media/rip.moth.cocoonshell
+#OBB
+#CACHE
+22927	/sdcard/Android/data/org.dolphinemu.dolphinemu/cache
+10766	/sdcard/RetroArch/downloads/core_backups
+#DOWNLOAD
+566180077|1756030740|/sdcard/Download/gamenative-v1.1.1.apk
+20444725|1754835420|/sdcard/Download/dolphin-2606.apk
+16777216|1760563000|/sdcard/Download/Advance Wars DS.zip
+#PACKAGES
+package:com.armsx2
+package:org.dolphinemu.dolphinemu
+package:com.retroarch.aarch64
+package:rip.moth.cocoonshell
 @@@THOR:ayn_hw@@@
 fan_speed=4500
 fan_duty=10000

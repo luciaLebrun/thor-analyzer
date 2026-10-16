@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, collector, fixes, parsers, report, rules, updates
+from . import __version__, backup, collector, fixes, parsers, report, rules, updates
 from .adb import Adb, AdbError, install_platform_tools
 from .demo import DEMO_SERIAL, DemoDevice
 
@@ -25,10 +25,11 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
 class State:
-    def __init__(self, adb: Adb | None = None, update_get=None, update_cache=None):
+    def __init__(self, adb: Adb | None = None, update_get=None, update_cache=None, backup_root=None):
         self.adb = adb or Adb()
         self.update_get = update_get or updates.http_get_json   # injectable for tests (no network)
         self.update_cache = update_cache
+        self.backup_root = backup_root   # None -> the folder chosen in the UI (backup.backup_dir())
         self.demo = DemoDevice()
         self.reports: dict[str, dict] = {}   # serial -> {"snapshot", "analysis"}
         self.undo: dict[tuple[str, str], list] = {}
@@ -36,6 +37,17 @@ class State:
 
     def backend(self, serial: str):
         return self.demo if serial == DEMO_SERIAL else fixes.AdbSettings(self.adb, serial)
+
+    def backup_dir(self):
+        return self.backup_root or backup.backup_dir()
+
+    def snapshot_for_backup(self, serial: str) -> dict:
+        if serial == DEMO_SERIAL:
+            raise AdbError("Backups need a real console: the demo has no saves to copy.")
+        rep = self.reports.get(serial)
+        if not rep:
+            raise AdbError("Run a scan first")
+        return rep["snapshot"]
 
     def scan(self, serial: str) -> dict:
         raw = self.demo.collect() if serial == DEMO_SERIAL else collector.collect(self.adb, serial)
@@ -110,6 +122,9 @@ class Handler(BaseHTTPRequestHandler):
                 rep["updates"] = updates.check(rep["snapshot"]["apps"], force=q.get("force") == "1",
                                                get=self.state.update_get, cache=cache)
                 return self._json(rep["updates"])
+            if url.path == "/api/backup/list":
+                info = backup.dir_info() if self.state.backup_root is None else {"dir": str(self.state.backup_root)}
+                return self._json({**info, "backups": backup.list_backups(self.state.backup_dir())})
             if url.path in ("/api/report.md", "/api/report.json"):
                 rep = self.state.reports.get(q.get("serial", ""))
                 if not rep:
@@ -175,6 +190,22 @@ class Handler(BaseHTTPRequestHandler):
                     result = st.scan(serial)
                 result["undo_available"] = [f for (s, f) in st.undo if s == serial]
                 return self._json(result)
+            if path == "/api/backup/config":
+                backup.set_backup_dir(str(body.get("dir", "")))
+                return self._json({**backup.dir_info(), "backups": backup.list_backups()})
+            if path in ("/api/backup/plan", "/api/backup/run", "/api/backup/restore"):
+                serial = body.get("serial", "")
+                snap = st.snapshot_for_backup(serial)
+                with st.lock:
+                    if path.endswith("plan"):
+                        return self._json(backup.plan(st.adb, serial, snap))
+                    if path.endswith("run"):
+                        return self._json(backup.run(st.adb, serial, snap, st.backup_dir()))
+                    sources = body.get("sources")
+                    if not isinstance(sources, list) or not all(isinstance(x, str) for x in sources):
+                        raise AdbError("sources must be a list of ids")
+                    return self._json(backup.restore(st.adb, serial, snap, str(body.get("file", "")), sources,
+                                                     st.backup_dir()))
             if path == "/api/demo/reset":
                 st.demo.reset()
                 st.undo = {k: v for k, v in st.undo.items() if k[0] != DEMO_SERIAL}

@@ -26,7 +26,10 @@ python3 thor_analyzer.py        # opens http://127.0.0.1:8642
 | Android settings | animation scales, screen timeout, Do Not Disturb, controller layout, charge limit |
 | Apps & emulators | Obtainium, best-in-class emulator per system, outdated forks (yuzu, Lime3DS, Citra…), known security fixes (Azahar), frontend, file manager |
 | Game library | ES-DE folders, games with no emulator, bootable 3DS dumps, CHD/RVZ, BIOS & Switch keys |
+| ROM hygiene | renamed games whose saves no longer load, BIOS outside `roms/bios`, formats frontends hide, `.bin` without `.cue`, `.m3u`, duplicates, junk |
+| Storage | biggest folders, app data and caches, Download leftovers, data of uninstalled apps, compression estimate |
 | Health | battery health/capacity/temperature, storage headroom, microSD |
+| Backups | one-click save backup to your PC or NAS, restore with an automatic safety copy |
 
 ## Docs
 

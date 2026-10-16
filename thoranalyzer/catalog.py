@@ -22,6 +22,8 @@ SOURCES = {
     "ra_src": ("RetroArch source – Android defaults (config.def.h)", "https://github.com/libretro/RetroArch/blob/master/config.def.h"),
     "duck_news": ("Retro Handhelds – DuckStation on Android is on life support", "https://retrohandhelds.gg/duckstation-on-android-is-basically-on-life-support-now/"),
     "eol": ("ElOtroLado – AYN Thor owners' thread", "https://www.elotrolado.net/hilo_ayn-thor-estilo-3ds-dual-screen-android_2522720"),
+    "esde_systems": ("ES-DE system list for Android (accepted formats)", "https://gitlab.com/es-de/emulationstation-de/-/blob/master/resources/systems/android/es_systems.xml"),
+    "esde_guide": ("ES-DE user guide", "https://gitlab.com/es-de/emulationstation-de/-/blob/master/USERGUIDE.md"),
 }
 
 # Latest firmware we know about. The community changelog was last updated for

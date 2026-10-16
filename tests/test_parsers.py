@@ -79,11 +79,14 @@ class DemoSnapshotTest(unittest.TestCase):
         lib = self.s["library"]
         self.assertEqual(lib["roots"][0]["path"], "/storage/6A2B-1C3D/ROMs")
         nds = lib["systems"]["nds"]
-        self.assertEqual(nds["files"], 6)  # systeminfo.txt ignored
+        self.assertEqual(nds["files"], 8)  # systeminfo.txt ignored
+        self.assertEqual(nds["games"], 6)  # the two .sav files aren't games
         self.assertEqual(nds["exts"]["nds"], 5)
         self.assertEqual(lib["systems"]["n3ds"]["exts"]["3ds"], 2)
-        self.assertEqual(lib["systems"]["psx"]["files"], 3)
-        self.assertEqual(lib["systems"]["psx"]["games"], 2)  # .cue sheet is not a game
+        self.assertEqual(lib["systems"]["psx"]["files"], 5)
+        self.assertEqual(lib["systems"]["psx"]["games"], 3)  # .cue sheets are not games
+        self.assertEqual(lib["systems"]["ps2"]["files"], 2)  # ps2/Bios/… left to the hygiene check
+        self.assertEqual(lib["systems"]["gba"]["files"], 2)  # ._ junk not counted
         self.assertEqual(lib["systems"]["bios"]["games"], 0)
         self.assertEqual(lib["bios_files"], ["scph1001.bin"])
 

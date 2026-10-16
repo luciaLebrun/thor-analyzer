@@ -12,7 +12,7 @@ import os
 import re
 import tempfile
 
-from . import emuconfig
+from . import emuconfig, storage
 from .adb import Adb
 
 REMOTE_PATH = "/data/local/tmp/thor-analyzer-scan.sh"
@@ -61,7 +61,7 @@ for base in /sdcard /storage/*; do
     case "$name" in
       [Rr][Oo][Mm][Ss])
         echo "ROOT|$base/$name"
-        find "$base/$name" -maxdepth 3 -type f -exec stat -c 'F|%s|%n' {} + 2>/dev/null | head -n 20000
+        find "$base/$name" -maxdepth 6 -type f -exec stat -c 'F|%s|%n' {} + 2>/dev/null | head -n 20000
         ;;
     esac
   done
@@ -72,6 +72,7 @@ echo "gpu_min_mhz=$(cat /sys/class/kgsl/kgsl-3d0/min_clock_mhz 2>/dev/null)"
 echo "gpu_max_mhz=$(cat /sys/class/kgsl/kgsl-3d0/max_clock_mhz 2>/dev/null)"
 echo "perf_prop=$(getprop persist.vendor.debug.mode)"
 echo "charge_limit_kernel=$(cat /sys/class/qcom-battery/limit_capacity_charge 2>/dev/null)"
+@@STORAGE@@
 s emu_configs
 @@EMU_CONFIGS@@
 s end
@@ -79,7 +80,8 @@ s end
 
 
 def build_script() -> str:
-    return SCAN_SCRIPT.replace("@@EMU_CONFIGS@@", emuconfig.scan_script())
+    return (SCAN_SCRIPT.replace("@@EMU_CONFIGS@@", emuconfig.scan_script())
+            .replace("@@STORAGE@@", storage.scan_section().strip()))
 
 
 def split_sections(text: str) -> dict[str, str]:

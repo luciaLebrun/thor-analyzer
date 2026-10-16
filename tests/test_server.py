@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from thoranalyzer.adb import Adb
 from thoranalyzer.server import State, make_server
@@ -23,7 +24,9 @@ class ServerTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ["FAKE_ADB_STATE"] = str(Path(cls.tmp.name) / "state.json")
         fake_get = lambda url, token=None: {"tag_name": "v9.9.9", "html_url": "https://example/r", "published_at": "2026-10-01T00:00:00Z"}
-        cls.srv = make_server("127.0.0.1", 0, State(Adb(str(FAKE_ADB)), update_get=fake_get, update_cache=Cache(None)))
+        cls.backups = Path(cls.tmp.name) / "backups"
+        cls.srv = make_server("127.0.0.1", 0, State(Adb(str(FAKE_ADB)), update_get=fake_get, update_cache=Cache(None),
+                                                    backup_root=cls.backups))
         cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
@@ -174,6 +177,33 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(st, 200, data)
         self.assertEqual({c["key"]: c["value"] for c in data["analysis"]["vendor_controls"]}["performance_mode"], "2")
         self.req("POST", "/api/undo", {"serial": "FAKE123", "fix_id": "vendor:performance_mode"})
+
+    def test_backup_api_guards(self):
+        st, data, _ = self.req("GET", "/api/backup/list")
+        self.assertEqual((st, data["backups"], data["dir"]), (200, [], str(self.backups)))
+        self.req("POST", "/api/scan", {"serial": "demo"})
+        st, data, _ = self.req("POST", "/api/backup/plan", {"serial": "demo"})
+        self.assertEqual(st, 400)
+        self.assertIn("real console", data["error"])
+        st, data, _ = self.req("POST", "/api/backup/run", {"serial": "NOPE"})
+        self.assertEqual((st, data["error"]), (400, "Run a scan first"))
+        self.req("POST", "/api/scan", {"serial": "FAKE123"})
+        st, data, _ = self.req("POST", "/api/backup/restore", {"serial": "FAKE123", "file": "x.tar.gz", "sources": "retroarch"})
+        self.assertEqual(st, 400)
+
+    def test_backup_run_over_http(self):
+        with tempfile.TemporaryDirectory() as root:
+            save = Path(root) / "sdcard/Android/data/com.armsx2/files/memcards/mcd001.ps2"
+            save.parent.mkdir(parents=True)
+            save.write_bytes(b"memcard")
+            (Path(root) / "data/local/tmp").mkdir(parents=True)
+            with mock.patch.dict(os.environ, {"FAKE_ROOT": root}):
+                self.req("POST", "/api/scan", {"serial": "FAKE123"})
+                st, data, _ = self.req("POST", "/api/backup/run", {"serial": "FAKE123"})
+                self.assertEqual(st, 200, data)
+                self.assertEqual(data["files"], 1)
+        st, data, _ = self.req("GET", "/api/backup/list")
+        self.assertEqual(data["backups"][0]["sources"][0]["id"], "armsx2")
 
     def test_static(self):
         st, body, r = self.req("GET", "/", raw=True)

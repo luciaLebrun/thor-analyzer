@@ -12,9 +12,18 @@ import re
 from collections import Counter, defaultdict
 
 from . import emuconfig
+from . import storage as storage_usage
 
 # Side files that live next to games but are not games themselves.
-AUX_EXTS = {"cue", "m3u", "txt", "xml", "nfo", "jpg", "jpeg", "png", "sav", "srm", "state", "cfg", "ini", "dat", "sbi", "bak"}
+# Saves and save states that emulators keep next to the ROM (melonDS .sav/.ml1, RetroArch .srm...).
+SAVE_EXTS = {"sav", "srm", "dsv", "mcr", "mcd", "eep", "fla", "sra", "rtc", "state"} | {f"ml{i}" for i in range(10)}
+AUX_EXTS = {"cue", "m3u", "txt", "xml", "nfo", "jpg", "jpeg", "png", "cfg", "ini", "dat", "sbi", "bak"} | SAVE_EXTS
+# Created by macOS / Windows when copying or zipping; never games.
+JUNK_NAMES = {".ds_store", "thumbs.db", "desktop.ini"}
+
+
+def is_junk(parts: list[str]) -> bool:
+    return any(p == "__MACOSX" for p in parts) or parts[-1].startswith("._") or parts[-1].lower() in JUNK_NAMES
 
 PROP_RE = re.compile(r"^\[(.+?)\]: \[(.*)\]$")
 VERSION4_RE = re.compile(r"\d+\.\d+\.\d+\.\d+")
@@ -421,8 +430,13 @@ def parse_lockscreen(text: str) -> bool | None:
 
 
 def parse_roms(text: str) -> dict:
-    """Group the ROM tree by system folder (ES-DE naming: nds, n3ds, ps2...)."""
+    """Group the ROM tree by system folder (ES-DE naming: nds, n3ds, ps2...).
+
+    Also keeps the flat file list (relative path + size) for the hygiene checks.
+    Junk files and BIOS folders nested inside a system folder are listed but never counted as games.
+    """
     roots: list[dict] = []
+    files: list[dict] = []
     systems: dict[str, dict] = defaultdict(lambda: {"files": 0, "games": 0, "bytes": 0, "exts": Counter(), "samples": []})
     bios_files: list[str] = []
     root = None
@@ -438,7 +452,13 @@ def parse_roms(text: str) -> dict:
         rel = posixpath.relpath(path, root["path"])
         parts = rel.split("/")
         fname = parts[-1]
-        if fname.lower() in ("systeminfo.txt", ".nomedia") or fname.startswith("._"):
+        if fname.lower() in ("systeminfo.txt", ".nomedia"):
+            continue
+        files.append({"root": len(roots) - 1, "rel": rel, "size": size})
+        # Junk, and BIOS dumps nested in a system folder (roms/ps2/Bios/…), are left to the hygiene check:
+        # counting them would show BIOS .bin files as PS2 disc images.
+        if is_junk(parts) or (len(parts) > 2 and parts[0].lower() != "bios"
+                              and any(x.lower() == "bios" for x in parts[1:-1])):
             continue
         root["files"] += 1
         root["bytes"] += size
@@ -460,6 +480,7 @@ def parse_roms(text: str) -> dict:
         "roots": roots,
         "systems": {k: {**v, "exts": dict(v["exts"].most_common())} for k, v in sorted(systems.items())},
         "bios_files": bios_files,
+        "files": files,
     }
 
 
@@ -537,5 +558,6 @@ def parse_all(raw: dict[str, str]) -> dict:
         "library": parse_roms(raw.get("roms", "")),
         "ayn_hw": parse_ayn_hw(raw.get("ayn_hw", "")),
         "emu_configs": emuconfig.parse(raw.get("emu_configs", "")),
+        "storage_usage": storage_usage.parse(raw.get("storage", "")),
         "uptime_s": int(uptime) if uptime else None,
     }

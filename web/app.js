@@ -52,6 +52,7 @@ const ICONS = {
   sparkle: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 const STATUS_ICON = { pass: "check", warn: "alert", fail: "x", info: "info", unknown: "help" };
@@ -78,6 +79,10 @@ const S = {
   offline: false,
   updates: null,
   updatesLoading: false,
+  backups: null,         // {dir, default, exists, free_bytes, backups[]}
+  backupsLoading: false,
+  backupPlan: null,
+  backupBusy: null,      // "plan" | "run" | "restore"
 };
 
 const NAV = [
@@ -87,6 +92,8 @@ const NAV = [
   { id: "apps", label: "Apps & emulators", icon: "grid" },
   { id: "emulators", label: "Emulator settings", icon: "wand" },
   { id: "library", label: "Game library", icon: "gamepad" },
+  { id: "storage", label: "Storage", icon: "disk" },
+  { id: "backups", label: "Backups", icon: "archive" },
   { id: "advanced", label: "Advanced", icon: "sliders" },
   { sep: true },
   { id: "connection", label: "Connection", icon: "plug" },
@@ -316,7 +323,7 @@ function viewEmulators() {
 }
 
 // ------------------------------------------------------------------ fixes
-function confirmDialog({ title, body, confirm = "Apply", danger = false }) {
+function confirmDialog({ title, body, confirm = "Apply", danger = false, collect = null }) {
   return new Promise((resolve) => {
     const close = (v) => { root.innerHTML = ""; document.removeEventListener("keydown", onKey); resolve(v); };
     const onKey = (e) => { if (e.key === "Escape") close(false); };
@@ -327,7 +334,7 @@ function confirmDialog({ title, body, confirm = "Apply", danger = false }) {
       <div class="modal-foot"><span class="spacer"></span><button class="btn" data-no>Cancel</button>
       <button class="btn ${danger ? "danger" : "primary"}" data-yes>${esc(confirm)}</button></div></div></div>`;
     root.querySelector("[data-no]").onclick = () => close(false);
-    root.querySelector("[data-yes]").onclick = () => close(true);
+    root.querySelector("[data-yes]").onclick = () => close(collect ? collect(root) : true);
     root.querySelector("[data-close]").onclick = (e) => { if (e.target.hasAttribute("data-close")) close(false); };
     document.addEventListener("keydown", onKey);
     root.querySelector("[data-yes]").focus();
@@ -387,7 +394,8 @@ function render() {
   if (S.scanning && !S.result) { v.innerHTML = viewScanning(); return; }
   if (!S.result) { v.innerHTML = viewEmpty(); return; }
   const views = { overview: viewOverview, recommendations: viewRecommendations, device: viewDevice,
-    apps: viewApps, emulators: viewEmulators, library: viewLibrary, advanced: viewAdvanced };
+    apps: viewApps, emulators: viewEmulators, library: viewLibrary, storage: viewStorage, backups: viewBackups,
+    advanced: viewAdvanced };
   v.innerHTML = (S.scanning ? scanningBanner() : "") + demoBanner() + views[S.view]();
 }
 
@@ -536,6 +544,7 @@ function findingCard(f) {
       ${f.current != null || f.recommended ? `<div class="compare"><div><small>Current</small>${esc(f.current ?? "—")}</div><div><small>Recommended</small>${esc(f.recommended ?? "—")}</div></div>` : ""}
       ${f.why ? `<p>${esc(f.why)}</p>` : ""}
       ${f.how.length ? `<b class="small">How to</b><ol class="how">${f.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
+      ${f.details && f.details.length ? `<b class="small">Details</b><ul class="details">${f.details.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
       <div class="row" style="margin-top:8px">${fixBtn}${undoBtn}<span style="flex:1"></span>
         ${src ? `<a class="small" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${icon("ext")} ${esc(src.label)}</a>` : ""}</div>
     </div></div>`;
@@ -680,14 +689,132 @@ function viewLibrary() {
       : r ? `<span class="badge ${r.state === "missing" ? "fail" : r.state === "optimal" ? "pass" : "warn"}">${r.installed.length ? esc(r.installed.map((x) => x.name).join(", ")) : "No emulator"}</span>`
       : '<span class="muted small">Unknown folder</span>';
     const exts = Object.entries(info.exts).map(([e, n]) => `<span class="badge outline">.${esc(e)} × ${n}</span>`).join(" ");
-    return `<tr><td><b class="mono">${esc(folder)}</b></td><td>${folder === "bios" ? info.files + " files" : info.games}</td><td>${bytes(info.bytes)}</td><td>${exts}</td><td>${em}</td></tr>`;
+    return `<tr><td><b class="mono">${esc(folder)}</b></td><td>${folder === "bios" ? plural(info.files, "file") : info.games}</td><td>${bytes(info.bytes)}</td><td>${exts}</td><td>${em}</td></tr>`;
   }).join("");
   const libFindings = a.findings.filter((f) => f.category === "library" && f.status !== "pass");
   return `${pageHead("Game library", `${plural(totalFiles, "file")} · ${bytes(totalBytes)} · in ${lib.roots.map((r) => `<code>${esc(r.path)}</code>`).join(", ")}`)}
     ${libFindings.length ? `<div style="margin-bottom:16px">${libFindings.map(findingCard).join("")}</div>` : ""}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Folder</th><th>Games</th><th>Size</th><th>Formats</th><th>Emulator</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="small muted" style="margin-top:8px">File names never leave your computer. The scan reads folder listings only (max depth 3).</p>`;
+    <p class="small muted" style="margin-top:8px">File names never leave your computer. The scan reads folder listings only (6 levels deep).</p>`;
+}
+
+// ---------------- storage (B-12)
+function viewStorage() {
+  const { snapshot: s, analysis: a } = S.result;
+  const st = a.storage || {};
+  const d = s.storage.data || {};
+  const head = pageHead("Storage", d.total_kb ? `${bytes(d.avail_kb * 1024)} free of ${bytes(d.total_kb * 1024)} internal storage` : "");
+  if (!st.available) {
+    return `${head}<div class="callout">${icon("info")}<div>Scan again to measure folders (needs Thor Analyzer 0.1 with the storage analyser).</div></div>`;
+  }
+  const findings = a.findings.filter((f) => f.id.startsWith("storage_") && f.status !== "pass");
+  const max = Math.max(1, ...st.top.map((r) => r.bytes));
+  const top = st.top.filter((r) => r.bytes >= 1048576).map((r) => `<tr><td class="mono">${esc(r.path)}</td>
+    <td style="width:40%"><div class="bar"><span style="width:${pct(r.bytes, max)}%"></span></div></td><td style="text-align:right">${bytes(r.bytes)}</td></tr>`).join("");
+  const apps = st.apps.filter((r) => r.bytes >= 1048576).map((r) => `<tr><td><b>${esc(r.name || r.package)}</b><div class="mono muted">${esc(r.package)}</div></td>
+    <td>${r.installed ? "" : '<span class="badge warn">not installed</span>'}</td>
+    <td style="text-align:right">${r.data ? bytes(r.data) : "—"}</td><td style="text-align:right">${r.media ? bytes(r.media) : "—"}</td>
+    <td style="text-align:right">${r.obb ? bytes(r.obb) : "—"}</td><td style="text-align:right">${r.cache ? bytes(r.cache) : "—"}</td></tr>`).join("");
+  const KIND = { installer: ["warn", "Installer"], extracted: ["warn", "Already extracted"], archive: ["outline", "Archive"], other: ["outline", "File"] };
+  const dl = st.downloads.map((r) => `<tr><td class="mono">${esc(r.name)}</td><td><span class="badge ${KIND[r.kind][0]}">${KIND[r.kind][1]}</span></td>
+    <td>${r.mtime ? new Date(r.mtime * 1000).toISOString().slice(0, 10) : ""}</td><td style="text-align:right">${bytes(r.bytes)}</td></tr>`).join("");
+  const comp = st.compress.map((c) => `<tr><td class="mono">${esc(c.system)}</td><td>${bytes(c.bytes)}</td><td class="mono">${esc(c.target)}</td>
+    <td>≈ ${bytes(c.save_low)} – ${bytes(c.save_high)}</td></tr>`).join("");
+  const table = (title, sub, cols, rows) => rows ? `<h3 class="cat-title">${title}</h3>${sub ? `<p class="muted small">${sub}</p>` : ""}
+    <div class="tbl-wrap" style="margin-bottom:16px"><table class="tbl"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>` : "";
+  return `${head}
+    ${findings.length ? `<div style="margin-bottom:16px">${findings.map(findingCard).join("")}</div>` : ""}
+    <div class="callout" style="margin-bottom:16px">${icon("shield")}<div>Read-only: nothing on this page deletes files. Clean up with a file manager or Settings → Apps.</div></div>
+    ${table("Biggest folders", "Top level of internal storage and microSD cards.", ["Folder", "", "Size"], top)}
+    ${table("App folders", "Android/data, media and obb per app. Caches rebuild themselves.", ["App", "", "Data", "Media", "OBB", "Cache"], apps)}
+    ${table("Download folder", "", ["File", "Type", "Date", "Size"], dl)}
+    ${table("Compression estimate", "Rough estimate: lossless formats the recommended emulators read. Actual savings vary per game.", ["Folder", "Now", "Convert to", "Saves"], comp)}`;
+}
+
+// ---------------- backups (B-09)
+async function loadBackups() {
+  if (S.backupsLoading) return;
+  S.backupsLoading = true;
+  try { S.backups = await api("/api/backup/list"); } catch (e) { toast(e.message, { error: true }); S.backups = { error: e.message, backups: [] }; }
+  S.backupsLoading = false;
+  if (S.view === "backups") render();
+}
+
+async function backupAction(kind) {
+  if (S.backupBusy) return;
+  S.backupBusy = kind; render();
+  try {
+    if (kind === "plan") {
+      S.backupPlan = await api("/api/backup/plan", { serial: S.serial });
+    } else {
+      const r = await api("/api/backup/run", { serial: S.serial });
+      toast(`Backup saved: ${plural(r.files, "file")}, ${bytes(r.archive_bytes)}`);
+      S.backupPlan = { sources: r.sources, bytes: r.bytes, running: r.running_during_backup || [] };
+      S.backups = null;
+    }
+  } catch (e) { toast(e.message, { error: true }); }
+  S.backupBusy = null; render();
+}
+
+async function restoreBackup(file) {
+  const bk = (S.backups.backups || []).find((b) => b.file === file);
+  if (!bk) return;
+  const items = bk.sources.map((s) => `<label class="row" style="gap:8px;margin:6px 0"><input type="checkbox" value="${esc(s.id)}" checked>
+    <span>${esc(s.label)} <span class="muted small">${bytes(s.bytes)}</span></span></label>`).join("");
+  const sources = await confirmDialog({
+    title: `Restore saves from ${bk.created.replace("T", " ").slice(0, 16)}?`, confirm: "Restore", danger: true,
+    body: `<p>The selected saves are written back to the console, replacing the current version of each file. Saves created after
+      this backup are kept.</p><p><b>Close the emulators first.</b> A safety backup of the current saves is taken before anything is written.</p>${items}`,
+    collect: (root) => [...root.querySelectorAll("input[type=checkbox]:checked")].map((x) => x.value),
+  });
+  if (!sources) return;
+  if (!sources.length) { toast("Nothing selected"); return; }
+  S.backupBusy = "restore"; render();
+  try {
+    const r = await api("/api/backup/restore", { serial: S.serial, file, sources });
+    const extra = r.failed.length ? ` · ${r.failed.length} failed` : "";
+    toast(`Restored ${plural(r.restored, "file")}${extra}. Safety copy: ${r.safety_backup}`, { error: !!r.failed.length });
+    S.backups = null;
+  } catch (e) { toast(e.message, { error: true }); }
+  S.backupBusy = null; render();
+}
+
+function viewBackups() {
+  const b = S.backups;
+  if (!b) { loadBackups(); return `${pageHead("Backups", "")}<p class="muted"><span class="spinner"></span> Loading…</p>`; }
+  const demo = S.result.demo, busy = S.backupBusy;
+  const dest = `<div class="card" style="margin-bottom:16px"><div class="card-head">${icon("disk")}<h3>Backup folder</h3></div>
+    <form data-form="backup-dir" class="row" style="gap:8px;align-items:flex-end">
+      <label class="field" style="flex:1">Folder on this computer<input class="input mono" name="dir" value="${esc(b.dir || "")}" placeholder="${esc(b.default || "~/ThorBackups")}" required></label>
+      <button class="btn" type="submit">Save</button></form>
+    <p class="small muted" style="margin:8px 0 0">${b.free_bytes != null ? `${bytes(b.free_bytes)} free here. ` : ""}To back up to your NAS, open the share in your
+      file manager (e.g. <code>smb://192.168.0.25/…</code>), then paste the folder path it mounts under <code>/run/user/1000/gvfs/</code>.</p></div>`;
+  const plan = S.backupPlan;
+  const planRows = plan ? plan.sources.map((s) => `<tr><td><b>${esc(s.label)}</b>${s.verified ? "" : ' <span class="badge outline" title="Path from the emulator\'s documentation, not yet seen on a Thor">unverified path</span>'}
+    <div class="mono muted small">${s.paths.map((x) => esc(x.path)).slice(0, 4).join("<br>")}${s.paths.length > 4 ? `<br>… ${s.paths.length - 4} more` : ""}</div></td>
+    <td style="text-align:right">${bytes(s.bytes)}</td></tr>`).join("") : "";
+  const running = plan && plan.running.length ? `<div class="callout warn" style="margin:12px 0">${icon("alert")}<div>Running now: ${plan.running.map((p) => esc((S.result.analysis.app_catalog[p] || {}).name || p)).join(", ")}.
+    Close it before backing up so the latest progress is on disk.</div></div>` : "";
+  const now = demo ? `<div class="callout info">${icon("info")}<div>Backups need a real console. The demo has no saves to copy.</div></div>`
+    : `<div class="card" style="margin-bottom:16px"><div class="card-head">${icon("archive")}<h3>Back up this console</h3>
+        <button class="btn sm" data-action="backup-plan"${busy ? " disabled" : ""}>${busy === "plan" ? '<span class="spinner"></span>' : icon("search")} What will be saved?</button>
+        <button class="btn sm primary" data-action="backup-run"${busy ? " disabled" : ""}>${busy === "run" ? '<span class="spinner"></span> Backing up…' : `${icon("download")} Back up now`}</button></div>
+      <p class="muted small" style="margin:0">Copies every emulator's saves, memory cards and save states into one dated archive.
+        Game files, BIOS and settings aren't included. Over Wi-Fi this takes about 30 seconds per 100 MB.</p>
+      ${running}${plan ? `<div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><tbody>${planRows || '<tr><td class="muted">No save folders found.</td></tr>'}</tbody>
+        <tfoot><tr><td><b>Total</b></td><td style="text-align:right"><b>${bytes(plan.bytes)}</b></td></tr></tfoot></table></div>` : ""}</div>`;
+  const rows = (b.backups || []).map((x) => `<tr><td><b>${esc(x.created.replace("T", " ").slice(0, 16))}</b>
+      ${x.label === "before-restore" ? ' <span class="badge info" title="Taken automatically before a restore">safety copy</span>' : ""}
+      <div class="mono muted small">${esc(x.file)}</div></td>
+    <td class="small">${x.sources.map((s) => esc(s.label)).join("<br>")}</td>
+    <td>${plural(x.files, "file")}</td><td style="text-align:right">${bytes(x.archive_bytes)}</td>
+    <td style="text-align:right">${demo ? "" : `<button class="btn sm" data-action="backup-restore" data-file="${esc(x.file)}"${busy ? " disabled" : ""}>${icon("undo")} Restore…</button>`}</td></tr>`).join("");
+  return `${pageHead("Backups", "Your saves, copied to this computer or your NAS. Nothing is sent anywhere else.")}
+    ${dest}${now}
+    <h3 class="cat-title">Saved backups</h3>
+    ${rows ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Contents</th><th>Files</th><th>Size</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<p class="muted">No backups in <code>${esc(b.dir || "")}</code> yet.</p>`}`;
 }
 
 // ---------------- advanced
@@ -915,6 +1042,9 @@ document.addEventListener("click", async (e) => {
     case "undo": return undoFix(el.dataset.fix);
     case "advtab": S.advTab = el.dataset.tab; return render();
     case "check-updates": return checkUpdates(el.dataset.force === "1");
+    case "backup-plan": return backupAction("plan");
+    case "backup-run": return backupAction("run");
+    case "backup-restore": return restoreBackup(el.dataset.file);
     case "vendor": return setVendor(el.dataset.key, el.dataset.value, el.dataset.label);
     case "demo-reset": await api("/api/demo/reset", {}); return scan(DEMO);
     case "tutorial": return openTutorial(0);
@@ -954,6 +1084,11 @@ document.addEventListener("submit", async (e) => {
   if (!form) return;
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form));
+  if (form.dataset.form === "backup-dir") {
+    try { S.backups = await api("/api/backup/config", { dir: data.dir }); toast("Backup folder saved"); render(); }
+    catch (err) { toast(err.message, { error: true }); }
+    return;
+  }
   const btn = form.querySelector("button[type=submit]");
   const label = btn.textContent;
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
@@ -993,7 +1128,7 @@ document.addEventListener("change", (e) => {
 $("#deviceList").addEventListener("change", (e) => {
   S.serial = e.target.value || null;
   store.set("serial", S.serial || "");
-  if (S.result && S.result.serial !== S.serial) { S.result = null; S.updates = null; render(); }
+  if (S.result && S.result.serial !== S.serial) { S.result = null; S.updates = null; S.backupPlan = null; render(); }
   renderDeviceSelect();
 });
 $("#scanBtn").addEventListener("click", () => scan());
