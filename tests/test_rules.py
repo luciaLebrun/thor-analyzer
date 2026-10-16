@@ -43,7 +43,11 @@ class RulesOnDemoTest(unittest.TestCase):
         self.assertEqual(f["outdated_org.yuzu.yuzu_emu"]["status"], "warn")
         self.assertEqual(f["outdated_io.github.lime3ds.android"]["status"], "warn")
         self.assertEqual(f["cov_wiiu"]["status"], "fail")  # Wii U games, no Cemu
-        self.assertEqual(f["n3ds_format"]["status"], "warn")
+        self.assertEqual(f["n3ds_format"]["status"], "info")  # Azahar 2124.3+ opens .3ds again
+        self.assertEqual(f["minver_org.azahar_emu.azahar"]["status"], "warn")  # 2124.3 < 2126.2 security fix
+        self.assertEqual(f["minver_org.azahar_emu.azahar"]["severity"], "high")
+        self.assertEqual(f["fan_reference"]["current"], "CPU temperature")
+        self.assertIn("dual-screen emulators", f["refresh_rate"]["why"])
         self.assertEqual(f["frontend_home"]["status"], "info")
         self.assertEqual(f["battery_health"]["status"], "pass")
         self.assertEqual(f["refresh_rate"]["current"], "Capped at 120 Hz (panels support up to 120 Hz)")
@@ -116,6 +120,30 @@ class RulesVariationsTest(unittest.TestCase):
     def test_fan_off_warns(self):
         self.snap["settings"]["system"]["fan_mode"] = "0"
         self.assertEqual(by_id(rules.analyse(self.snap))["fan_mode"]["status"], "warn")
+
+    def set_version(self, pkg, version):
+        next(a for a in self.snap["apps"] if a["package"] == pkg)["version_name"] = version
+
+    def test_old_azahar_cannot_open_3ds(self):
+        self.set_version("org.azahar_emu.azahar", "2122.1")
+        f = by_id(rules.analyse(self.snap))["n3ds_format"]
+        self.assertEqual(f["status"], "warn")
+        self.assertIn("2124.3", f["recommended"])
+
+    def test_patched_azahar_has_no_security_warning(self):
+        self.set_version("org.azahar_emu.azahar", "2126.2")
+        self.assertNotIn("minver_org.azahar_emu.azahar", by_id(rules.analyse(self.snap)))
+
+    def test_refresh_rate_without_dual_screen_emulators(self):
+        self.snap["apps"] = [a for a in self.snap["apps"]
+                             if not set(rules.APPS.get(a["package"], {}).get("systems", [])) & {"nds", "n3ds", "wiiu"}]
+        self.assertNotIn("dual-screen emulators", by_id(rules.analyse(self.snap))["refresh_rate"]["why"])
+
+    def test_ps2_recommends_armsx2(self):
+        cov = {r["system"]: r for r in rules.analyse(self.snap)["coverage"]}
+        self.assertEqual([a["name"] for a in cov["ps2"]["recommended"]], ["ARMSX2"])
+        self.assertEqual(cov["ps2"]["state"], "ok")  # demo has only NetherSX2
+        self.assertEqual([a["name"] for a in cov["psx"]["recommended"]], ["RetroArch (AArch64)"])
 
     def test_hot_battery(self):
         self.snap["battery"]["temperature_c"] = 47.0

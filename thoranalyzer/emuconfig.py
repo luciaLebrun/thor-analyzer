@@ -18,7 +18,7 @@ from .rules_base import finding
 
 # --------------------------------------------------------------------------- specs
 RA_KEYS = [
-    "video_driver", "system_directory", "savestate_auto_save", "savestate_auto_load", "quit_press_twice",
+    "video_driver", "system_directory", "autosave_interval", "savestate_auto_save", "savestate_auto_load", "quit_press_twice",
     "cheevos_enable", "cheevos_hardcore_mode_enable",
     "input_enable_hotkey_btn", "input_enable_hotkey_axis", "input_menu_toggle_btn", "input_menu_toggle_axis",
     "input_menu_toggle_gamepad_combo", "input_exit_emulator_btn", "input_exit_emulator_axis", "input_quit_gamepad_combo",
@@ -179,6 +179,19 @@ def check_retroarch(v: dict, s: dict) -> list[dict]:
                          current="On" if auto else "Off", recommended="On",
                          why="With auto save/load state, an accidental quit costs nothing: you resume exactly where you were.",
                          how=["Settings → Saving → Auto Save State: On, Auto Load State: On"]))
+    ai = v.get("autosave_interval")
+    if ai is not None:
+        try:
+            secs = int(ai)
+        except ValueError:
+            secs = None
+        if secs is not None:
+            out.append(F("sram", "RetroArch: in-game saves written regularly", "pass" if secs > 0 else "warn", "medium",
+                         current=f"Every {secs} s" if secs > 0 else "Off (only on a clean exit)",
+                         recommended="10 s (RetroArch's Android default)", source="ra_src",
+                         why=("RetroArch keeps in-game saves in memory and writes them to disk on this timer. With it off, "
+                              "a crash, or Android killing the app, loses every save since the game started."),
+                         how=["Settings → Saving → SaveRAM Autosave Interval → 10 seconds"]))
     if v.get("quit_press_twice") == "true":
         out.append(F("confirmquit", "RetroArch: no quit confirmation", "warn", "low", current="Confirm Quit on",
                      recommended="Off", how=["Settings → Saving (or User Interface) → Confirm Quit → Off"],
@@ -211,13 +224,23 @@ def check_dolphin(v: dict, s: dict) -> list[dict]:
                  current=f"{irn}× ({irn * 528}p)", recommended="2–3× (1080p–1584p)",
                  why="The 8 Gen 2 runs most GameCube/Wii games at 2–3× native. 1× looks blurry on the 1080p screen.",
                  how=["Dolphin → Settings → Graphics → Internal Resolution"]))
+    # Values from Dolphin's ShaderCompilationMode enum (VideoCommon/VideoConfig.h), named as in the UI.
     sc = v.get("Settings.ShaderCompilationMode") or v.get("ShaderCompilationMode") or "0"
-    out.append(F("shaders", "Dolphin: no shader stutter", "pass" if sc in ("1", "2", "3") else "warn", "low",
-                 current={"0": "Synchronous (stutters)", "1": "Synchronous ubershaders", "2": "Asynchronous ubershaders",
-                          "3": "Asynchronous (skip drawing)"}.get(sc, sc),
-                 recommended="Asynchronous ubershaders",
-                 why="Synchronous compilation causes hitches the first time each effect appears.",
-                 how=["Dolphin → Settings → Graphics → Enhancements/Advanced → Shader Compilation → Asynchronous (Ubershaders)"]))
+    modes = {
+        "0": ("warn", "Specialized (default): stutters while shaders compile",
+              "Each new effect compiles on the spot, so games hitch the first time it appears."),
+        "1": ("info", "Exclusive ubershaders: smooth but GPU-heavy",
+              "Exclusive mode runs ubershaders all the time. It never stutters, but it's the slowest mode on a phone GPU. "
+              "If games drop frames at 2–3×, switch to Hybrid."),
+        "2": ("pass", "Hybrid ubershaders",
+              "Ubershaders cover only the moments a shader is compiling, then the fast specialized shader takes over."),
+        "3": ("info", "Skip drawing: no stutter, but objects pop in",
+              "Objects are skipped until their shader is ready. Smooth, but effects and models can briefly be missing."),
+    }
+    st, label, why = modes.get(sc, ("info", f"value {sc}", "Unknown mode."))
+    out.append(F("shaders", "Dolphin: shader compilation", st, "low", current=label,
+                 recommended="Hybrid ubershaders", why=why, source="dolphin_src",
+                 how=["Dolphin → Settings → Graphics → Advanced → Shader Compilation Mode → Hybrid Ubershaders"]))
     adc = (v.get("Core.AutoDiscChange") or v.get("AutoDiscChange") or "False").lower() == "true"
     out.append(F("discchange", "Dolphin: automatic disc change", "pass" if adc else "warn", "low",
                  current="On" if adc else "Off", recommended="On",

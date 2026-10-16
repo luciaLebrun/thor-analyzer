@@ -116,6 +116,24 @@ class RealThorChecksTest(unittest.TestCase):
         for k in ("video", "hotkeys", "autostate"):
             self.assertEqual(f[f"emu_retroarch_{k}"]["status"], "pass", k)
 
+    def test_dolphin_shader_modes(self):
+        # Values follow Dolphin's ShaderCompilationMode enum: 1 is *Exclusive* ubershaders, not a pass.
+        expect = {"0": "warn", "1": "info", "2": "pass", "3": "info"}
+        for mode, status in expect.items():
+            raw = REAL_DOLPHIN.replace("ShaderCompilationMode = 2", f"ShaderCompilationMode = {mode}")
+            f = by_id(emuconfig.audit(snap(raw, ["org.dolphinemu.dolphinemu"])))["emu_dolphin_shaders"]
+            self.assertEqual(f["status"], status, mode)
+        self.assertIn("Exclusive", by_id(emuconfig.audit(snap(REAL_DOLPHIN.replace("= 2", "= 1"), ["org.dolphinemu.dolphinemu"])))
+                      ["emu_dolphin_shaders"]["current"])
+
+    def test_retroarch_sram_autosave(self):
+        self.assertNotIn("emu_retroarch_sram", self.f)  # key absent -> RetroArch's 10 s Android default applies
+        f = by_id(emuconfig.audit(snap(REAL_RA + 'autosave_interval = "0"\n', ["com.retroarch"])))
+        self.assertEqual(f["emu_retroarch_sram"]["status"], "warn")
+        f = by_id(emuconfig.audit(snap(REAL_RA + 'autosave_interval = "10"\n', ["com.retroarch"])))
+        self.assertEqual(f["emu_retroarch_sram"]["status"], "pass")
+        self.assertIn("autosave_interval", emuconfig.scan_script())
+
     def test_installed_without_config(self):
         e = emuconfig.audit(snap("", ["org.dolphinemu.dolphinemu"]))
         self.assertEqual(e[0]["status"], "no_config")

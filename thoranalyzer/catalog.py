@@ -15,6 +15,13 @@ SOURCES = {
     "odintools": ("OdinTools (AYN Odin 2 settings keys)", "https://github.com/langerhans/OdinTools"),
     "esde_dirs": ("Retro Game Corps ES-DE directory template", "https://github.com/retrogamecorps/ES-DE-Directories"),
     "pmos": ("postmarketOS wiki – AYN Thor", "https://wiki.postmarketos.org/wiki/AYN_Thor_(ayn-thor)"),
+    # Added by the 2026-10-16 best-practices review (docs/BEST_PRACTICES_REVIEW.md).
+    "azahar_3ds": ("Azahar 2124.3 release notes (.3ds support restored)", "https://github.com/azahar-emu/azahar/releases/tag/2124.3"),
+    "azahar_sec": ("Azahar security advisory GHSA-h74v-5mw8-qg8r", "https://github.com/azahar-emu/azahar/security/advisories/GHSA-h74v-5mw8-qg8r"),
+    "dolphin_src": ("Dolphin source – ShaderCompilationMode", "https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/VideoCommon/VideoConfig.h"),
+    "ra_src": ("RetroArch source – Android defaults (config.def.h)", "https://github.com/libretro/RetroArch/blob/master/config.def.h"),
+    "duck_news": ("Retro Handhelds – DuckStation on Android is on life support", "https://retrohandhelds.gg/duckstation-on-android-is-basically-on-life-support-now/"),
+    "eol": ("ElOtroLado – AYN Thor owners' thread", "https://www.elotrolado.net/hilo_ayn-thor-estilo-3ds-dual-screen-android_2522720"),
 }
 
 # Latest firmware we know about. The community changelog was last updated for
@@ -52,7 +59,8 @@ VENDOR_KEYS = {
                            "values": {"0": "Standard (Nintendo)", "1": "Xbox"}},
     "no_create_gamepad_button_layout": {"ns": "system", "label": "Controller disabled",
                                         "values": {"0": "No", "1": "Yes (Ban on use)"}},
-    "fan_thermal_management_area": {"ns": "system", "label": "Fan follows sensor", "values": {}},
+    "fan_thermal_management_area": {"ns": "system", "label": "Fan curve reference sensor",
+                                    "values": {"CPU": "CPU temperature", "GPU": "GPU temperature"}},
     "is_quick_set_performance_and_fan_enable": {"ns": "system", "label": "Quick performance/fan tiles", "values": {"0": "Off", "1": "On"}},
     "end_button_behavior": {"ns": "system", "label": "Power button behaviour", "values": {}},
     # Thor key, found 2026-10-15 by diffing settings before/after enabling the limit on the console.
@@ -70,6 +78,15 @@ VENDOR_CONTROLS = {
     "performance_mode": ["0", "1", "2"],
     "fan_mode": ["1", "4", "5", "0"],
     "percent_80_charge_limit": ["0", "1"],
+}
+
+# Versions below these have a known problem worth an update. Checked against installed versionName.
+MIN_VERSIONS = {
+    "org.azahar_emu.azahar": {
+        "version": "2126.2", "severity": "high", "source": "azahar_sec",
+        "title": "Azahar has a security fix pending",
+        "why": "Azahar 2120 to 2126.1.2 let a malicious 3DS file run code on the Thor with Azahar's permissions "
+               "(advisory GHSA-h74v-5mw8-qg8r, high). 2126.2 fixes it. AzaharPlus 2126.2-A carries the same fix."},
 }
 
 VENDOR_KEY_HINT = r"(ayn|thor|fan|perf|performance|charg|controller|gamepad|trigger|button_layout|tcc|oled|burn|retro)"
@@ -121,7 +138,8 @@ APPS = {
     "com.dsemu.drastic": {"name": "DraStic", "cat": "emulator", "systems": ["nds"], "tier": "fallback",
                           "replace": "me.magnum.melondualds", "note": "No longer maintained; WatermelonDS handles both screens better."},
     "org.azahar_emu.azahar": {"name": "Azahar", "cat": "emulator", "systems": ["n3ds"], "tier": "recommended",
-                              "note": "Set Landscape layout → Single Screen and Secondary display → Bottom Screen."},
+                              "note": "Set Landscape layout → Single Screen and Secondary display → Bottom Screen. "
+                                      "The AzaharPlus fork's \"replace\" build uses this same package id."},
     "org.citra.emu": {"name": "Citra MMJ", "cat": "emulator", "systems": ["n3ds"], "tier": "fallback",
                       "note": "Older fork; keep only as a per-game fallback."},
     "org.citra.citra_emu": {"name": "Citra (official)", "cat": "emulator", "systems": ["n3ds"], "tier": "outdated", "replace": "org.azahar_emu.azahar"},
@@ -129,13 +147,18 @@ APPS = {
     "io.github.lime3ds.android": {"name": "Lime3DS", "cat": "emulator", "systems": ["n3ds"], "tier": "outdated",
                                   "replace": "org.azahar_emu.azahar", "note": "Lime3DS merged into Azahar."},
     "io.github.mandarine3ds.mandarine": {"name": "Mandarine", "cat": "emulator", "systems": ["n3ds"], "tier": "outdated", "replace": "org.azahar_emu.azahar"},
-    "com.github.stenzek.duckstation": {"name": "DuckStation", "cat": "emulator", "systems": ["psx"], "tier": "recommended"},
+    "com.github.stenzek.duckstation": {"name": "DuckStation", "cat": "emulator", "systems": ["psx"], "tier": "good",
+                                       "note": "Still runs great, but the Android app is frozen: no Android build since May 2025 and "
+                                               "the developer said there won't be more. Keep a copy of the APK; RetroArch "
+                                               "(SwanStation / Beetle PSX HW cores) is the maintained alternative."},
     "com.epsxe.ePSXe": {"name": "ePSXe", "cat": "emulator", "systems": ["psx"], "tier": "fallback", "replace": "com.github.stenzek.duckstation"},
-    "xyz.aethersx2.android": {"name": "NetherSX2 / AetherSX2", "cat": "emulator", "systems": ["ps2"], "tier": "recommended",
-                              "note": "Make sure this is the NetherSX2 patch, not the abandoned AetherSX2 build (same package id)."},
-    "xyz.aethersx2.tturnip": {"name": "NetherSX2-Turnip", "cat": "emulator", "systems": ["ps2"], "tier": "good"},
     "com.armsx2": {"name": "ARMSX2", "cat": "emulator", "systems": ["ps2"], "tier": "recommended",
-                   "note": "Open-source, actively developed, supports RetroAchievements hardcore."},
+                   "note": "Open source, based on current PCSX2, monthly releases, RetroAchievements hardcore. The first pick for PS2 in 2026."},
+    "xyz.aethersx2.android": {"name": "NetherSX2 / AetherSX2", "cat": "emulator", "systems": ["ps2"], "tier": "good",
+                              "note": "Fine as a per-game fallback, but the NetherSX2 patch hasn't had a release since December 2025 "
+                                      "(ARMSX2 is maintained). Make sure it's the NetherSX2 patch, not the abandoned AetherSX2 build."},
+    "xyz.aethersx2.tturnip": {"name": "NetherSX2-Turnip", "cat": "emulator", "systems": ["ps2"], "tier": "good",
+                              "note": "Owners report that Cocoon doesn't detect this build as a PS2 emulator."},
     "com.virtualapplications.play": {"name": "Play!", "cat": "emulator", "systems": ["ps2"], "tier": "fallback"},
     "org.ppsspp.ppsspp": {"name": "PPSSPP", "cat": "emulator", "systems": ["psp"], "tier": "recommended"},
     "org.ppsspp.ppssppgold": {"name": "PPSSPP Gold", "cat": "emulator", "systems": ["psp"], "tier": "recommended"},
@@ -145,7 +168,8 @@ APPS = {
     "info.cemu.cemu": {"name": "Cemu (Dual-Screen)", "cat": "emulator", "systems": ["wiiu"], "tier": "good", "note": "Experimental port – expect bugs."},
     "dev.eden.eden_emulator": {"name": "Eden", "cat": "emulator", "systems": ["switch"], "tier": "recommended",
                                "note": "Install the Turnip driver Eden marks as recommended (GPU Driver Manager)."},
-    "org.citron.citron_emu": {"name": "Citron Neo", "cat": "emulator", "systems": ["switch"], "tier": "good"},
+    "org.citron.citron_emu": {"name": "Citron Neo", "cat": "emulator", "systems": ["switch"], "tier": "good",
+                              "note": "Second opinion for games Eden struggles with; no release since April 2026."},
     "org.yuzu.yuzu_emu": {"name": "yuzu", "cat": "emulator", "systems": ["switch"], "tier": "outdated", "replace": "dev.eden.eden_emulator", "note": "Discontinued in 2024."},
     "org.sudachi.sudachi_emu": {"name": "Sudachi", "cat": "emulator", "systems": ["switch"], "tier": "outdated", "replace": "dev.eden.eden_emulator"},
     "dev.suyu.suyu_emu": {"name": "suyu", "cat": "emulator", "systems": ["switch"], "tier": "outdated", "replace": "dev.eden.eden_emulator"},
@@ -205,7 +229,9 @@ UPDATE_SOURCES = {
     "me.magnum.melonds.nightly": _GH("rafaelvcaetano/melonDS-android", nightly=True),
     "org.azahar_emu.azahar": _GH("azahar-emu/azahar"),
     "org.citra.emu": _GH("weihuoya/citra"),
-    "com.github.stenzek.duckstation": _GH("stenzek/duckstation"),          # rolling 'latest' tag -> date fallback
+    # GitHub only carries desktop builds now; comparing them with the Android app gave false "update" hits.
+    "com.github.stenzek.duckstation": {"type": "frozen", "since": "2025-05",
+                                       "note": "No Android builds since May 2025 and none planned. Keep a copy of your APK."},
     "xyz.aethersx2.android": _GH("Trixarian/NetherSX2-patch"),
     "xyz.aethersx2.tturnip": _GH("nckstwrt/NetherSX2-Turnip"),
     "com.armsx2": _GH("ARMSX2/ARMSX2"),

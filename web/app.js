@@ -215,11 +215,13 @@ async function checkUpdates(force = false, quiet = false) {
 const UPD_STATUS = {
   update: ["warn", "Update available"], maybe: ["warn", "Probably an update"], current: ["pass", "Up to date"],
   newer: ["info", "Ahead of release"], store: ["outline", "Play Store"], error: ["fail", "Couldn't check"], unknown: ["outline", "Can't compare"],
+  frozen: ["warn", "No longer updated"],
 };
 
 const UPD_CHIP = {
   update: (n) => `${plural(n, "update")} available`, maybe: (n) => `${n} probable`, current: (n) => `${n} up to date`,
   newer: (n) => `${n} ahead of release`, store: (n) => `${n} via Play Store`, error: (n) => `${n} couldn't check`,
+  frozen: (n) => `${n} no longer updated`,
 };
 
 function updatesCard() {
@@ -233,7 +235,7 @@ function updatesCard() {
       (or the project's own server). This is the only feature that goes online. Answers are cached for 6 hours and don't affect the score.</p></div>`;
   }
   const sm = u.summary, pending = sm.update + sm.maybe;
-  const chips = [["update", sm.update], ["maybe", sm.maybe], ["current", sm.current], ["newer", sm.newer], ["store", sm.store], ["error", sm.error]]
+  const chips = [["update", sm.update], ["maybe", sm.maybe], ["current", sm.current], ["newer", sm.newer], ["store", sm.store], ["frozen", sm.frozen], ["error", sm.error]]
     .filter(([, n]) => n).map(([k, n]) => `<span class="badge ${UPD_STATUS[k][0]}">${UPD_CHIP[k](n)}</span>`).join(" ");
   const rows = u.rows.map((r) => {
     const [cls, lbl] = UPD_STATUS[r.status] || ["outline", r.status];

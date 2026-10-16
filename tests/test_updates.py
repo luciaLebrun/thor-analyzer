@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from thoranalyzer import updates
 from thoranalyzer.updates import Cache, NotFound, RateLimited, UpdateError, check, compare, parse_version
@@ -91,10 +92,22 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(get.calls, [])
 
     def test_rolling_release_uses_dates(self):
-        res = self.run_check([app("com.github.stenzek.duckstation", "0.1-9999", last_update="2026-09-01 10:00:00")])
-        self.assertEqual(res["rows"][0]["status"], "maybe")
-        res = self.run_check([app("com.github.stenzek.duckstation", "0.1-9999", last_update="2026-10-14 10:00:00")])
-        self.assertEqual(res["rows"][0]["status"], "current")
+        rolling = {"test.rolling": {"type": "github", "repo": "stenzek/duckstation"}}  # 'latest' tag
+        with mock.patch.dict(updates.UPDATE_SOURCES, rolling):
+            res = self.run_check([app("test.rolling", "0.1-9999", last_update="2026-09-01 10:00:00")])
+            self.assertEqual(res["rows"][0]["status"], "maybe")
+            res = self.run_check([app("test.rolling", "0.1-9999", last_update="2026-10-14 10:00:00")])
+            self.assertEqual(res["rows"][0]["status"], "current")
+
+    def test_frozen_android_app_is_not_fetched(self):
+        # DuckStation's GitHub releases are desktop-only; comparing them gave false "update" hits.
+        get = FakeGet()
+        res = self.run_check([app("com.github.stenzek.duckstation", "0.1-8000", installer="com.android.vending")], get=get)
+        row = res["rows"][0]
+        self.assertEqual(row["status"], "frozen")
+        self.assertIn("May 2025", row["note"])
+        self.assertEqual(res["summary"]["frozen"], 1)
+        self.assertEqual(get.calls, [])
 
     def test_json_source_and_prerelease_fallback(self):
         res = self.run_check([app("dev.eden.eden_emulator", "v0.2.0"), app("org.azahar_emu.azahar", "2124.3")])

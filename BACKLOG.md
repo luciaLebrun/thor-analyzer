@@ -11,7 +11,7 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 | B-02 | Scan **history** & score timeline | P1 | M | |
 | B-03 | **Emulator update checker** (installed vs latest GitHub release) | P1 | M | ✅ done |
 | B-25 | **Install updates from the app** (download APK on the PC → `adb install -r`), builds on B-03 | P1 | M | |
-| B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | ✅ phase 1 done (RetroArch, Dolphin, ARMSX2) · phase 2: Azahar, PPSSPP, DuckStation, NetherSX2, Eden |
+| B-04 | **Per-emulator config audit** (RetroArch, Azahar, Dolphin, PPSSPP, NetherSX2…) | P1 | L | ✅ phase 1 done (RetroArch, Dolphin, ARMSX2) · phase 2: Azahar (targets: Vulkan, async shaders, 3–4×, right-eye off, V-Sync off, Single Screen + Bottom Screen), PPSSPP, DuckStation, NetherSX2, Eden |
 | B-05 | Auto-refresh the knowledge base (Emulation Pack JSON + OTA changelog) | P1 | S | |
 | B-06 | One-click vendor fixes (performance, fan, 80 % charge limit), once B-01 verifies them | P1 | S | ✅ done (performance, fan, 80 % charge limit) |
 | B-07 | **BIOS checker** by MD5 (correct dumps, right place) | P2 | S | |
@@ -32,6 +32,9 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 | B-22 | Knowledge base as a separate JSON repo open to community PRs | P3 | S | |
 | B-23 | Scheduled Wi-Fi scan + desktop notification ("3 emulator updates") | P3 | S | |
 | B-24 | CI (GitHub Actions) running the test suite | P3 | S | |
+| B-26 | Detect **AzaharPlus** (same package id as Azahar in its "replace" build): read the app label / versionName suffix (`-A`) | P3 | S | |
+| B-27 | Verify `fan_thermal_management_area` values (CPU/GPU) with a reversible toggle; then allow switching it from the app | P2 | S | |
+| B-28 | Find the settings keys for **OLED Ultra Black** and **pixel-shift interval** (settings diff), then check them (Junub: Ultra Black on, ~300 s) | P3 | S | |
 
 ---
 

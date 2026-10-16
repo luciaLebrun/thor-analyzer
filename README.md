@@ -24,8 +24,8 @@ python3 thor_analyzer.py        # opens http://127.0.0.1:8642
 | Firmware & system | Thor variant (Lite/Base/Pro/Max), OTA version vs latest known, Android & security patch |
 | Performance | performance & fan mode, CPU caps, thermal throttling, GPU driver, refresh rate |
 | Android settings | animation scales, screen timeout, Do Not Disturb, controller layout, charge limit |
-| Apps & emulators | Obtainium, best-in-class emulator per system, outdated forks (yuzu, Lime3DS, Citra…), frontend, file manager |
-| Game library | ES-DE folders, games with no emulator, `.3ds` → `.cci`, CHD/RVZ, BIOS & Switch keys |
+| Apps & emulators | Obtainium, best-in-class emulator per system, outdated forks (yuzu, Lime3DS, Citra…), known security fixes (Azahar), frontend, file manager |
+| Game library | ES-DE folders, games with no emulator, bootable 3DS dumps, CHD/RVZ, BIOS & Switch keys |
 | Health | battery health/capacity/temperature, storage headroom, microSD |
 
 ## Docs

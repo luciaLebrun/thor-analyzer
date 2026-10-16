@@ -136,10 +136,12 @@ def check_performance(s: dict) -> list[dict]:
         out.append(finding(
             "performance_mode", "performance", "Performance mode", "info",
             current=label + (f' · GPU floor {hw["gpu_min_mhz"]} MHz' if hw.get("gpu_min_mhz") else ""),
-            recommended="Standard for retro/2D · High for PS2, GameCube, 3DS, Switch",
-            why=("Higher modes raise the minimum CPU/GPU clocks (on a real Thor, High lifts the GPU floor from 401 to 615 MHz). "
-                 "That means more heat and battery drain, so pick per game rather than leaving High on all the time."),
-            how=["Device page → AYN controls, or the AYN button (under the bottom screen) → Settings → Performance Mode"],
+            recommended="Standard as the default · High as a per-app profile for PS2, GameCube and Switch emulators",
+            why=("High doesn't unlock faster clocks: on a real Thor it only lifts the GPU floor from 401 to 615 MHz, which "
+                 "smooths ramp-up but costs heat and battery all the time. The Thor remembers performance, fan and controller "
+                 "style per app, so set High once on the heavy emulators and leave the global mode on Standard."),
+            how=["Open the heavy emulator, swipe in from the right edge (floating icon) → set Performance to High for this app",
+                 "Global mode: Device page → AYN controls, or the AYN button → Settings → Performance Mode"],
             source="rh", inferred=_inferred("performance_mode")))
     raw, label = _vendor(s, "fan_mode")
     if raw is not None:
@@ -148,12 +150,22 @@ def check_performance(s: dict) -> list[dict]:
         rpm = f' · {hw["fan_rpm"]} RPM ({hw["fan_duty_pct"]}% duty)' if hw.get("fan_rpm") is not None and hw.get("fan_duty_pct") is not None else ""
         out.append(finding(
             "fan_mode", "performance", "Fan mode keeps the SoC cool", status, "medium",
-            current=label + rpm, recommended="Smart (custom curve) or Sport for heavy emulation",
+            current=label + rpm, recommended="Smart with an edited curve · Sport for the heaviest games",
             fix="fan_smart" if raw in ("0", "1") else None,
-            why=("Since firmware 1.0.0.360 Smart mode is more aggressive in High performance mode and supports a custom curve. "
-                 "Sport keeps the chip under ~70 °C during heavy emulation at the cost of noise."),
-            how=["Device page → AYN controls, or Quick settings → Fan → Smart → Edit to tune the curve"],
+            why=("Since firmware 1.0.0.360 Smart mode accepts a custom curve, and that's what the guides settle on. "
+                 "70–80 °C under load is normal for the 8 Gen 2. If you see the 90s, make the curve steeper or use Sport."),
+            how=["Device page → AYN controls, or Quick settings → Fan → Smart → Edit to tune the curve",
+                 "Keep the rear vents clear when docked"],
             source="rh", inferred=_inferred("fan_mode")))
+    raw, label = _vendor(s, "fan_thermal_management_area")
+    if raw is not None:
+        out.append(finding(
+            "fan_reference", "performance", "Fan curve reference sensor", "info",
+            current=label, recommended="GPU temperature for emulation",
+            why=("Smart mode's custom curve reacts to one sensor. Upscaled PS2, GameCube and Switch games load the GPU "
+                 "hardest, so one guide recommends basing the curve on the GPU. Only one source says this, so it's a hint, not a rule."),
+            how=["Quick settings → Fan → Smart → Edit → reference: GPU → Save"],
+            source="junub", inferred=_inferred("fan_thermal_management_area")))
 
     cpu = s["hardware"].get("cpu") or []
     capped = [c for c in cpu if c["max_mhz"] and c["cap_mhz"] and c["cap_mhz"] < c["max_mhz"] * 0.95]
@@ -187,13 +199,21 @@ def check_performance(s: dict) -> list[dict]:
     peak = _float(s["settings"]["system"].get("peak_refresh_rate"))
     max_supported = max((f for d in s.get("displays") or [] for f in d.get("supported_fps", [])), default=None)
     if peak:
+        inst = installed_map(s)
+        dual = sorted({APPS[p]["name"] for p in inst if APPS.get(p, {}).get("tier") != "outdated"
+                       and set(APPS.get(p, {}).get("systems", [])) & {"nds", "n3ds", "wiiu"}})
+        why = ("Both Thor panels expose 60 and 120 Hz modes, and Android switches between them up to this cap. "
+               "Emulators run at 60 fps, so 120 Hz only helps menus, 2D scrolling and native Android games, and it costs battery.")
+        if dual and peak > 61:
+            why += (f" You have dual-screen emulators ({', '.join(dual)}): owners report the bottom screen tearing in DS and "
+                    "3DS games at 120 Hz, so drop to 60 Hz while playing them.")
         out.append(finding(
             "refresh_rate", "performance", "Refresh-rate setting", "info",
             current=f"Capped at {round(peak)} Hz" + (f" (panels support up to {max_supported} Hz)" if max_supported else ""),
-            recommended="120 Hz for smoothness · 60 Hz for battery life or if the bottom screen tears",
-            why="Both Thor panels expose 60 and 120 Hz modes. Android switches between them dynamically up to this cap. "
-                "120 Hz feels smoother in menus and 120 Hz-capable games but drains the battery faster.",
-            how=["Quick settings → refresh-rate tile, or Settings → Display → Smooth display"], source="junub"))
+            recommended="60 Hz for DS / 3DS / Wii U and 3D games · 120 Hz for the UI and 2D",
+            why=why,
+            how=["AYN button → Control Center → 120 FPS mode off before a DS/3DS session",
+                 "Or Quick settings → refresh-rate tile / Settings → Display → Smooth display"], source="junub"))
     return out
 
 
@@ -346,7 +366,8 @@ def check_apps(s: dict) -> list[dict]:
             f"cov_{sysid}", "apps", f'{row["name"]}: best-in-class emulator',
             "warn" if (n or row["core"]) else "info", "medium" if n else "low",
             current=names, recommended=rec,
-            why="The community-recommended emulator for the Thor gives better dual-screen support, speed or maintenance.",
+            why=(row["best"] or {}).get("note") or APPS.get((row["best"] or {}).get("package"), {}).get("note")
+                or "The community-recommended emulator for the Thor gives better dual-screen support, speed or maintenance.",
             source="junub"))
 
     for pkg, app in inst.items():
@@ -359,11 +380,21 @@ def check_apps(s: dict) -> list[dict]:
                 why=meta.get("note") or "This project is no longer maintained; its successor is faster and more compatible.",
                 how=[f"Install {repl}, migrate saves, then uninstall {meta['name']}"], source="junub"))
 
+    for pkg, req in catalog.MIN_VERSIONS.items():
+        app = inst.get(pkg)
+        have = _ver_tuple((app or {}).get("version_name"))
+        if app and have and have < _ver_tuple(req["version"]):
+            out.append(finding(
+                f"minver_{pkg}", "apps", req["title"], "warn", req["severity"],
+                current=f'{APPS.get(pkg, {}).get("name", pkg)} {app.get("version_name")}', recommended=f'≥ {req["version"]}',
+                why=req["why"], how=["Update it from Obtainium or the project's release page"], source=req["source"]))
+
     fe = [APPS[p]["name"] for p in inst if APPS.get(p, {}).get("cat") == "frontend"]
     out.append(finding(
         "frontend", "apps", "A game frontend is installed", "pass" if fe else "warn", "medium",
         current=", ".join(fe) or "None", recommended="Cocoon (free, dual-screen) or ES-DE",
-        why="A frontend turns the Thor into a console: one library, box art, per-system emulator choice.",
+        why=("A frontend turns the Thor into a console: one library, box art, per-system emulator choice. Cocoon is built "
+             "for the two screens; ES-DE is steadier with very large libraries. Owners are split, so pick what feels right."),
         source="junub"))
     if fe:
         home = s.get("home")
@@ -410,16 +441,28 @@ def check_library(s: dict) -> list[dict]:
         out.append(finding(
             "rom_on_sd", "library", "Library lives on the microSD card", "info",
             current="Internal storage", recommended="microSD (exFAT)",
-            why="Keeping games on the card leaves internal storage for apps, shader caches and Switch/PS2 data.",
+            why=("Retro, DS and PSP games are happy on a microSD card, which leaves internal storage for apps and shader caches. "
+                 "Internal storage is much faster, though, so keeping PS2, GameCube, Switch and PC games there is fine, "
+                 "and PC games in particular can crash when run from the card."),
             source="junub"))
 
     n3ds = systems.get("n3ds") or systems.get("3ds")
     if n3ds and n3ds["exts"].get("3ds"):
+        # Azahar dropped .3ds in 2120 and restored it in 2124.3 (2026-01-29). Encrypted dumps never boot.
+        az = installed_map(s).get("org.azahar_emu.azahar")
+        az_v = _ver_tuple((az or {}).get("version_name"))
+        too_old = bool(az and az_v and az_v < (2124, 3))
         out.append(finding(
-            "n3ds_format", "library", "3DS games are in a bootable format", "warn", "medium",
-            current=f'{n3ds["exts"]["3ds"]} × .3ds', recommended=".cci (decrypted)",
-            why="Azahar cannot boot encrypted dumps. Decrypted .3ds files just need renaming to .cci.",
-            how=["Use decrypted dumps", "Rename decrypted .3ds → .cci"], source="junub"))
+            "n3ds_format", "library", "3DS games are in a bootable format", "warn" if too_old else "info",
+            "medium" if too_old else "low",
+            current=f'{n3ds["exts"]["3ds"]} × .3ds' + (f' · Azahar {az["version_name"]}' if too_old else ""),
+            recommended="Azahar ≥ 2124.3 with decrypted dumps" if too_old else "Decrypted dumps · optionally compressed to .zcci",
+            why=("Your Azahar is older than 2124.3, which doesn't open .3ds files. Update it (renaming to .cci is no longer needed)."
+                 if too_old else
+                 "Azahar 2124.3 and later open .3ds files again, so there's no need to rename them to .cci. Encrypted dumps "
+                 "still won't boot. Azahar 2123+ can also store games compressed (.zcci / .zcia) to save space."),
+            how=["Update Azahar"] if too_old else ["If a game doesn't appear or boot, it's an encrypted dump: re-dump it decrypted"],
+            source="azahar_3ds"))
 
     nds = systems.get("nds")
     if nds and nds["exts"].get("nds", 0) >= 5:

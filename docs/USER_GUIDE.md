@@ -84,7 +84,8 @@ latest upstream release: GitHub releases, Dolphin's version tags, or Eden's own 
 | Status | Meaning |
 |---|---|
 | Update available | A newer release exists. Update in Obtainium, or download the APK from the release page |
-| Probably an update | Rolling builds (e.g. DuckStation): a release came out after your last update |
+| Probably an update | Rolling builds: a release came out after your last update |
+| No longer updated | The project stopped publishing Android builds (e.g. DuckStation since May 2025). Keep a copy of your APK |
 | Up to date / Ahead of release | You're current, or running a newer pre-release or nightly |
 | Play Store | Skipped; the Play Store updates it |
 

@@ -8,6 +8,7 @@ Upstream sources (see catalog.UPDATE_SOURCES):
     github       GitHub "latest release" (falls back to the newest pre-release)
     github_tags  newest tag matching a pattern (Dolphin has no GitHub releases)
     json         a GitHub-release-shaped JSON document (Eden's own server)
+    frozen       upstream no longer publishes Android builds; nothing is fetched
 """
 
 from __future__ import annotations
@@ -190,7 +191,10 @@ def check(apps: list[dict], force: bool = False, get=http_get_json, cache: Cache
                "installed": app.get("version_name") or "", "installed_on": _date(app.get("last_update")),
                "installer": app.get("installer"), "nightly": bool(src.get("nightly")),
                "latest": None, "released": None, "url": None, "status": "unknown", "note": ""}
-        if app.get("installer") in STORE_INSTALLERS:
+        if src.get("type") == "frozen":
+            # Upstream stopped publishing Android builds: nothing to fetch, but the user should know.
+            row.update(status="frozen", note=src["note"])
+        elif app.get("installer") in STORE_INSTALLERS:
             row.update(status="store", note="Updated automatically by the Play Store")
         else:
             todo.setdefault(_source_key(src), (src, []))[1].append(row)
@@ -237,7 +241,7 @@ def check(apps: list[dict], force: bool = False, get=http_get_json, cache: Cache
             row["status"] = verdict or "unknown"
             row["note"] = _note(row, has_obtainium)
 
-    order = {"update": 0, "maybe": 1, "error": 2, "unknown": 3, "newer": 4, "current": 5, "store": 6}
+    order = {"update": 0, "maybe": 1, "frozen": 2, "error": 3, "unknown": 4, "newer": 5, "current": 6, "store": 7}
     rows.sort(key=lambda r: (order[r["status"]], r["name"].lower()))
     summary = {s: sum(1 for r in rows if r["status"] == s) for s in order}
     return {"checked_at": int(time.time()), "rows": rows, "errors": errors, "summary": summary,

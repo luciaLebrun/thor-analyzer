@@ -1,7 +1,8 @@
 # AYN Thor – recommended configuration (research notes)
 
 This is the research behind the checks in Thor Analyzer. It was compiled on
-**2026-10-15** from the sources at the bottom. When the community consensus
+**2026-10-15** and re-reviewed on **2026-10-16** against forums, emulator release notes and
+source code (details and the per-topic reasoning: [BEST_PRACTICES_REVIEW.md](BEST_PRACTICES_REVIEW.md)). When the community consensus
 changes, update `thoranalyzer/catalog.py` (data) and `thoranalyzer/rules.py`
 (checks) — and this file.
 
@@ -42,9 +43,10 @@ embedded SKU of the 8 Gen 2), product/device `kalama`, and `ro.vendor.retro.name
 
 | Setting | Recommendation | Confidence |
 |---|---|---|
-| Performance mode (AYN button › Settings) | Standard for 2D/retro; **High** for PS2, GameCube, 3DS, Switch. Switch per game. | ✔ |
-| Fan | **Smart** with a custom curve (firmware ≥ .360) or **Sport** for heavy emulation (keeps the SoC under ~70 °C) | ✔ |
-| Top-screen refresh | 120 Hz is smoother but costs battery. If the bottom screen tears, go back to 60 Hz. | ◐ |
+| Performance mode | **Standard globally**, and **High as a per-app profile** (floating-icon swipe) on PS2, GameCube and Switch emulators. High only raises the GPU floor (measured), so leaving it on globally just costs battery. | ✔ |
+| Fan | **Smart with an edited curve** (firmware ≥ .360); Sport for the heaviest games. 70–80 °C under load is normal; in the 90s, steepen the curve. | ✔ |
+| Fan curve reference | GPU temperature rather than CPU (the console ships on CPU) | ◐ |
+| Refresh rate | **60 Hz for DS/3DS/Wii U** (the bottom screen tears at 120 Hz) and 3D games (60 fps anyway); 120 Hz for the UI and 2D | ✔ |
 | GPU drivers | For Switch, 3DS and PS2 emulators, install the **Turnip** driver the emulator recommends (Eden: GPU Driver Manager › Fetch). Some games prefer the stock Qualcomm driver, so pick per game. | ✔ |
 
 Vendor settings keys (Settings.System), taken from **OdinTools** for the Odin 2 ⚠:
@@ -74,9 +76,11 @@ mirrored by `/sys/class/qcom-battery/limit_capacity_charge`, and also writable f
 | RetroArch | Hotkeys | Select = hotkey enable; Start quit, X menu, R1/L1 save/load state, R2 fast-forward | Junub |
 | RetroArch | Saving | Auto save + auto load state on, Confirm Quit off (hardcore achievements disable states) | Junub |
 | RetroArch | System/BIOS directory | `roms/bios` | Junub |
-| Dolphin | Backend / resolution / shaders | Vulkan, 2–3×, asynchronous ubershaders | Junub + Dolphin docs |
+| RetroArch | SaveRAM autosave interval | > 0 (Android default 10 s); 0 loses in-game saves on a crash | RetroArch `config.def.h` |
+| Dolphin | Backend / resolution / shaders | Vulkan, 2–3×, **Hybrid ubershaders** (`ShaderCompilationMode = 2`; 1 is *Exclusive*, smooth but GPU-heavy) | Junub + Dolphin source + forum |
 | Dolphin | General | Change discs automatically, fallback region NTSC-U | Junub |
 | ARMSX2 / NetherSX2 | Upscale | 2.5× (≈1080p) | Junub |
+| Azahar *(not audited yet)* | Graphics / layout | Vulkan, async shaders on, 3–4×, disable right-eye render, V-Sync off; Landscape → Single Screen, Secondary → Bottom Screen | RGC + Junub |
 
 ## 4. Android settings (from the guides)
 
@@ -101,13 +105,13 @@ Add a GitHub fine-grained token in Obtainium so you don't hit the rate limit. �
 |---|---|---|---|
 | Retro (NES → PS1-era, arcade, N64, DC) | RetroArch AArch64 (`com.retroarch.aarch64`) | Play Store RetroArch | RetroArch 32-bit |
 | DS | **WatermelonDS** (`me.magnum.melondualds`) | melonDS | DraStic (unmaintained) |
-| 3DS | **Azahar** (`org.azahar_emu.azahar`). Set Landscape → Single Screen, Secondary → Bottom Screen | Citra MMJ (`org.citra.emu`) as fallback | Citra, Lime3DS, Mandarine |
-| PS1 | DuckStation | RetroArch (SwanStation/Beetle) | ePSXe |
-| PS2 | NetherSX2 patch (`xyz.aethersx2.android`) or **ARMSX2** (`com.armsx2`, open source, RA hardcore) | NetherSX2-Turnip | original AetherSX2 build |
+| 3DS | **Azahar** (`org.azahar_emu.azahar`) **≥ 2126.2** (security fix). Set Landscape → Single Screen, Secondary → Bottom Screen | Citra MMJ (`org.citra.emu`); AzaharPlus (owners use it for Cocoon dual-screen; the Azahar devs warn about forks) | Citra, Lime3DS, Mandarine |
+| PS1 | RetroArch (SwanStation/Beetle PSX HW) or DuckStation (**frozen**: no Android build since May 2025) | | ePSXe |
+| PS2 | **ARMSX2** (`com.armsx2`, open source, monthly releases, RA hardcore) | NetherSX2 patch (`xyz.aethersx2.android`, last release Dec 2025) per game; NetherSX2-Turnip (Cocoon doesn't detect it) | original AetherSX2 build |
 | PSP | PPSSPP | | |
 | GameCube / Wii | Dolphin (`org.dolphinemu.dolphinemu`) | | Dolphin MMJR |
 | Wii U | Cemu dual-screen (`info.cemu.cemu`), experimental | | |
-| Switch | **Eden** (`dev.eden.eden_emulator`, standard build) | Citron Neo | yuzu, Sudachi, suyu, Strato, Skyline |
+| Switch | **Eden** (`dev.eden.eden_emulator`, standard build) | Citron Neo (no release since Apr 2026) | yuzu, Sudachi, suyu, Strato, Skyline |
 | Dreamcast | Flycast | RetroArch | |
 
 Frontends: **Cocoon** (free, built for dual screen; the default pick), **ES-DE** (paid, great
@@ -122,7 +126,8 @@ Jarngreipr, DS Keyboard, Pixel Guide.
 
 - Use the **ES-DE folder layout** ([template](https://github.com/retrogamecorps/ES-DE-Directories)),
   ideally on an exFAT microSD. Note `nds` = DS and `n3ds` = 3DS. ✔
-- 3DS: encrypted dumps won't boot. Use decrypted dumps and rename decrypted `.3ds` to `.cci`. ✔
+- 3DS: encrypted dumps won't boot. Decrypted `.3ds` works again since **Azahar 2124.3** (2026-01-29), so renaming to
+  `.cci` is no longer needed. Azahar 2123+ can compress to `.zcci` / `.zcia`. ✔
 - DS: zip `.nds` files; melonDS/WatermelonDS read them directly. ◐
 - Disc systems: convert to **CHD** (PS1, PS2, Dreamcast, Saturn, Sega CD) and **RVZ** for GameCube/Wii (Dolphin › Convert File). ✔
 - BIOS in `roms/bios`; point RetroArch's System/BIOS directory there. Switch needs
@@ -134,6 +139,7 @@ Jarngreipr, DS Keyboard, Pixel Guide.
 |---|---|
 | Obtainium download stalls | Missing GitHub token or rate limit |
 | 3DS: both screens squashed on top | Azahar: Landscape → Single Screen, Secondary → Bottom Screen |
+| 3DS game doesn't appear or boot | Encrypted dump, or Azahar older than 2124.3 |
 | Bottom screen tears | You're at 120 Hz; switch to 60 Hz |
 | Dolphin "failed to submit command buffer" | Switch that game to the other graphics backend |
 | Switch: black shimmer | Install the recommended Turnip driver |
@@ -149,3 +155,10 @@ Jarngreipr, DS Keyboard, Pixel Guide.
 - [RJNY Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) (package ids)
 - [OdinTools](https://github.com/langerhans/OdinTools) (AYN vendor settings keys, Odin 2)
 - [postmarketOS wiki – AYN Thor](https://wiki.postmarketos.org/wiki/AYN_Thor_(ayn-thor)) (Android 13, SM8550)
+- Added 2026-10-16: [Azahar 2124.3](https://github.com/azahar-emu/azahar/releases/tag/2124.3),
+  [Azahar advisory GHSA-h74v-5mw8-qg8r](https://github.com/azahar-emu/azahar/security/advisories/GHSA-h74v-5mw8-qg8r),
+  [Dolphin `VideoConfig.h`](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/VideoCommon/VideoConfig.h),
+  [RetroArch `config.def.h`](https://github.com/libretro/RetroArch/blob/master/config.def.h),
+  [ElOtroLado Thor thread](https://www.elotrolado.net/hilo_ayn-thor-estilo-3ds-dual-screen-android_2522720),
+  [Retro Handhelds on DuckStation Android](https://retrohandhelds.gg/duckstation-on-android-is-basically-on-life-support-now/).
+  Full list in [BEST_PRACTICES_REVIEW.md](BEST_PRACTICES_REVIEW.md).
