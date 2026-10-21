@@ -47,6 +47,7 @@ class RulesOnDemoTest(unittest.TestCase):
         self.assertEqual(f["minver_org.azahar_emu.azahar"]["status"], "warn")  # 2124.3 < 2126.2 security fix
         self.assertEqual(f["minver_org.azahar_emu.azahar"]["severity"], "high")
         self.assertEqual(f["fan_reference"]["current"], "CPU temperature")
+        self.assertFalse(f["fan_reference"]["inferred"])  # verified on a real Thor (B-27)
         self.assertIn("dual-screen emulators", f["refresh_rate"]["why"])
         self.assertEqual(f["frontend_home"]["status"], "info")
         self.assertEqual(f["battery_health"]["status"], "pass")
@@ -144,6 +145,32 @@ class RulesVariationsTest(unittest.TestCase):
         self.assertEqual([a["name"] for a in cov["ps2"]["recommended"]], ["ARMSX2"])
         self.assertEqual(cov["ps2"]["state"], "ok")  # demo has only NetherSX2
         self.assertEqual([a["name"] for a in cov["psx"]["recommended"]], ["RetroArch (AArch64)"])
+
+    def add_app(self, pkg, version="1.0"):
+        self.snap["apps"].append({**self.snap["apps"][0], "package": pkg, "version_name": version})
+
+    def test_pc_recommends_gamenative(self):
+        self.add_app("com.winlator.cmod", "cmod_v13.1")
+        a = rules.analyse(self.snap)
+        pc = {r["system"]: r for r in a["coverage"]}["pc"]
+        self.assertEqual([x["name"] for x in pc["recommended"]], ["GameNative"])
+        self.assertEqual(pc["state"], "outdated")
+        self.assertEqual(by_id(a)["outdated_com.winlator.cmod"]["recommended"], "Winlator-Ludashi")
+        self.add_app("app.gamenative", "1.3.0")
+        pc = {r["system"]: r for r in rules.analyse(self.snap)["coverage"]}["pc"]
+        self.assertEqual(pc["state"], "optimal")
+
+    def test_gamenative_setup_card(self):
+        self.assertNotIn("gamenative_setup", by_id(rules.analyse(self.snap)))
+        base = rules.analyse(self.snap)["score"]["value"]
+        self.add_app("app.gamenative", "1.3.0")
+        a = rules.analyse(self.snap)
+        f = by_id(a)["gamenative_setup"]
+        self.assertEqual(f["status"], "info")
+        self.assertTrue(any("FEXCore" in step for step in f["how"]))
+        self.assertGreaterEqual(a["score"]["value"], base)  # a guide, not a penalty
+        emu = {e["package"]: e for e in a["emulator_audit"]}
+        self.assertEqual(emu["app.gamenative"]["status"], "not_audited")
 
     def test_hot_battery(self):
         self.snap["battery"]["temperature_c"] = 47.0

@@ -161,10 +161,12 @@ def check_performance(s: dict) -> list[dict]:
     if raw is not None:
         out.append(finding(
             "fan_reference", "performance", "Fan curve reference sensor", "info",
-            current=label, recommended="GPU temperature for emulation",
+            current=f"{label} temperature", recommended="GPU temperature for emulation",
             why=("Smart mode's custom curve reacts to one sensor. Upscaled PS2, GameCube and Switch games load the GPU "
-                 "hardest, so one guide recommends basing the curve on the GPU. Only one source says this, so it's a hint, not a rule."),
-            how=["Quick settings → Fan → Smart → Edit → reference: GPU → Save"],
+                 "hardest, so one guide recommends basing the curve on the GPU. Only one source says this, so it's a hint, not a rule. "
+                 "The reference only matters in Smart mode."),
+            how=["Device page → AYN controls → Fan curve reference → GPU",
+                 "Or Quick settings → Fan → Smart → Edit → reference GPU → Save (saving there also switches the fan to Smart)"],
             source="junub", inferred=_inferred("fan_thermal_management_area")))
 
     cpu = s["hardware"].get("cpu") or []
@@ -388,6 +390,31 @@ def check_apps(s: dict) -> list[dict]:
                 f"minver_{pkg}", "apps", req["title"], "warn", req["severity"],
                 current=f'{APPS.get(pkg, {}).get("name", pkg)} {app.get("version_name")}', recommended=f'≥ {req["version"]}',
                 why=req["why"], how=["Update it from Obtainium or the project's release page"], source=req["source"]))
+
+    if "app.gamenative" in inst:
+        out.append(finding(
+            "gamenative_setup", "apps", "GameNative: recommended setup for the Thor", "info",
+            current="Not checked yet (container settings aren't read over adb)",
+            recommended="Default Turnip driver, DXVK (VKD3D for DX12), FEXCore Intermediate, 720p + CAS, Xbox gamepad",
+            why="GameNative's defaults already suit the Thor's Adreno 740. Change the default config before installing games, "
+                "because it only applies to games installed afterwards; tune single games with Edit container.",
+            how=["Settings → Modify Default Config, before installing games (installed games keep their own container)",
+                 "Graphics: keep the default driver (Wrapper + Turnip 26.0.0; R6 and R8 run on the Thor). "
+                 "Change it only for one game that glitches, and keep the driver and DXVK versions as GameNative pairs them",
+                 "Graphics → DX wrapper: DXVK for DirectX 9–11 games, VKD3D for DirectX 12 games",
+                 "Emulation: FEXCore preset Intermediate for 64-bit games (Stability works but is very slow; "
+                 "Box64 was much slower in Thor tests)",
+                 "General → Screen size: keep 720p and turn on Graphics → Sharpness Boost → CAS; use 1080p only for light games",
+                 "Environment → DXVK_FRAME_RATE: 60 (or 30 for heavy games) saves battery and heat",
+                 "AYN per-game profile (swipe in from the right edge in GameNative): Gamepad Xbox style, "
+                 "Performance High, fan Smart or Sport",
+                 "Set the display to 120 Hz before you start a game",
+                 "Settings → Downloads & Storage: keep the default download speed (Blazing only heats the Thor); "
+                 "keep games on internal storage",
+                 "Game won't start? Look it up on EmuReady (filter: GameNative), then fix it per game with Edit container "
+                 "(e.g. General → Unpack files)",
+                 "Back up your saves before trying the beta Bionic Steam (online play) mode"],
+            source="joey_gn"))
 
     fe = [APPS[p]["name"] for p in inst if APPS.get(p, {}).get("cat") == "frontend"]
     out.append(finding(

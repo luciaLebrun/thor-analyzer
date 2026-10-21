@@ -1,11 +1,13 @@
 """End-to-end tests: real HTTP server + real Adb wrapper + fake adb binary."""
 
 import http.client
+import io
 import json
 import os
 import stat
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -166,9 +168,19 @@ class ServerTest(unittest.TestCase):
         self.assertFalse(f["charge_limit"]["inferred"])
         self.req("POST", "/api/demo/reset", {})
 
+    def test_fan_reference_control_demo(self):
+        self.req("POST", "/api/demo/reset", {})
+        st, data, _ = self.req("POST", "/api/vendor", {"serial": "demo", "key": "fan_thermal_management_area", "value": "GPU"})
+        self.assertEqual(st, 200, data)
+        f = {x["id"]: x for x in data["analysis"]["findings"]}
+        self.assertEqual(f["fan_reference"]["current"], "GPU temperature")
+        st, data, _ = self.req("POST", "/api/undo", {"serial": "demo", "fix_id": "vendor:fan_thermal_management_area"})
+        self.assertEqual({c["key"]: c["value"] for c in data["analysis"]["vendor_controls"]}["fan_thermal_management_area"], "CPU")
+        self.req("POST", "/api/demo/reset", {})
+
     def test_vendor_whitelist(self):
         for body in ({"key": "fan_mode", "value": "3"}, {"key": "screen_off_timeout", "value": "1"},
-                     {"key": "fan_mode", "value": "4; reboot"}):
+                     {"key": "fan_mode", "value": "4; reboot"}, {"key": "fan_thermal_management_area", "value": "BATTERY"}):
             st, data, _ = self.req("POST", "/api/vendor", {"serial": "demo", **body})
             self.assertEqual(st, 400, body)
 
@@ -212,6 +224,73 @@ class ServerTest(unittest.TestCase):
         self.assertIn("script-src 'self'", r.getheader("Content-Security-Policy"))
         st, body, r = self.req("GET", "/app.js", raw=True)
         self.assertEqual(st, 200)
+
+
+class InstallApiTest(unittest.TestCase):
+    """B-25 over HTTP: prepare -> install job -> done, with a fake release, download and adb."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tests.apkfactory import apk
+        FAKE_ADB.chmod(FAKE_ADB.stat().st_mode | stat.S_IXUSR)
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.env = mock.patch.dict(os.environ, {"FAKE_ADB_STATE": str(Path(cls.tmp.name) / "state.json"),
+                                               "FAKE_INSTALL_PACKAGE": "xyz.aethersx2.android", "FAKE_INSTALL_VERSION": "v2.3n"})
+        cls.env.start()
+        cls.apk = apk("xyz.aethersx2.android", 4300, "v2.3n")
+        release = {"tag_name": "2.3n", "html_url": "https://github.com/Trixarian/NetherSX2-patch/releases/tag/2.3n",
+                   "assets": [{"name": "NetherSX2-v2.3n-4300.apk", "size": len(cls.apk),
+                               "browser_download_url": "https://github.com/Trixarian/NetherSX2-patch/releases/download/2.3n/NetherSX2-v2.3n-4300.apk"}]}
+
+        class Resp(io.BytesIO):
+            headers = {"Content-Length": str(len(cls.apk))}
+            geturl = lambda self: "https://release-assets.githubusercontent.com/x"
+            __enter__ = lambda self: self
+            __exit__ = lambda self, *a: False
+
+        cache_dir = mock.patch("thoranalyzer.installer.CACHE_DIR", Path(cls.tmp.name) / "apk-cache")
+        cache_dir.start()
+        cls.addClassCleanup(cache_dir.stop)
+        state = State(Adb(str(FAKE_ADB)), update_get=lambda url, token=None: release, update_cache=Cache(None),
+                      download_opener=lambda req, timeout=None: Resp(cls.apk))
+        cls.srv = make_server("127.0.0.1", 0, state)
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.env.stop()
+        cls.tmp.cleanup()
+
+    req = ServerTest.req
+
+    def test_prepare_and_install(self):
+        self.req("POST", "/api/scan", {"serial": "FAKE123"})
+        st, info, _ = self.req("POST", "/api/install/prepare", {"serial": "FAKE123", "package": "xyz.aethersx2.android"})
+        self.assertEqual(st, 200, info)
+        self.assertEqual((info["file"], info["host"], info["installed"]), ("NetherSX2-v2.3n-4300.apk", "github.com", "v2.2n"))
+        st, job, _ = self.req("POST", "/api/install", {"serial": "FAKE123", "package": "xyz.aethersx2.android"})
+        self.assertEqual(st, 200, job)
+        for _ in range(100):
+            _, data, _ = self.req("GET", "/api/install/status?serial=FAKE123")
+            job = data["jobs"][0]
+            if job["phase"] in ("done", "error"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(job["phase"], "done", job)
+        self.assertEqual(job["result"]["version"], "v2.3n")
+        self.assertTrue(job["result"]["data_kept"])
+        self.assertEqual(list((Path(self.tmp.name) / "apk-cache").iterdir()), [])  # APK removed afterwards
+
+    def test_guards(self):
+        st, data, _ = self.req("POST", "/api/install", {"serial": "demo", "package": "xyz.aethersx2.android"})
+        self.assertEqual((st, data["error"]), (400, "Installing updates needs a real console."))
+        self.req("POST", "/api/scan", {"serial": "FAKE123"})
+        for pkg in ("com.android.chrome", "com.github.stenzek.duckstation", "x; reboot"):
+            st, data, _ = self.req("POST", "/api/install/prepare", {"serial": "FAKE123", "package": pkg})
+            self.assertEqual(st, 400, pkg)
 
 
 if __name__ == "__main__":

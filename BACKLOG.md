@@ -38,6 +38,9 @@ reorder if you like. Effort: **S** ≈ an evening · **M** ≈ a weekend · **L*
 | B-29 | Verify the *unverified* backup paths (NetherSX2, DuckStation, PPSSPP, Azahar, Eden, Flycast) on a Thor that has them | P2 | S | |
 | B-30 | Storage: optional one-click cleanup (Download installers, app caches via `pm`), with confirmation | P3 | S | |
 | B-31 | Backups: scheduled/automatic backup on connect, and pruning old backups (keep last N) | P3 | S | |
+| B-32 | **DS save-type check**: read each .nds header's game code (first 512 bytes) and flag games missing from melonDS's ROMList: melonDS then assumes an 8 KB EEPROM and bigger saves are silently cut. Also flag .sav sizes that don't match the list. Real case 2026-10-16: Dragon Quest IX patched with a RetroAchievements subset (game code YDQP → YDQT; melonDS's list has YDQE/YDQP/YDQJ → 64 KB) lost all progress. Fixed by the clean ROM + RA's opt-in subset (works in WatermelonDS 0.8.0.rc2). Advice to show: use the clean ROM and opt in to the subset on retroachievements.org, or play the patch in RetroArch/DeSmuME | P1 | S | |
+| B-33 | **PC emulator tiers**: GameNative recommended (Steam library), Winlator / Winlator-Ludashi / GameHub Lite good with a "best for" note each, Winlator CMOD outdated → Winlator-Ludashi. Checked against GitHub activity 2026-10-21 | P1 | S | ✅ done (2026-10-21) |
+| B-34 | **GameNative setup**: info card with the recommended Thor setup (done 2026-10-21). Phase 2: audit the real container settings (driver, DX wrapper, FEXCore preset, resolution, `DXVK_FRAME_RATE`) once their file location is found on the Thor (maybe private storage → not readable without root) | P2 | S | ✅ phase 1 done · phase 2 needs the Thor |
 
 ---
 
@@ -200,6 +203,7 @@ their versions, and whether a newer recommended one exists.
 ## Open questions for you
 
 1. Do you play Switch / Wii U / PC games on the Thor? (This affects what counts as a "core" system.)
+   → 2026-10-21: Wii (Dolphin) and Steam games (GameNative). Switch / Wii U still unknown.
 2. ~~Should network features be on by default?~~ Decided with B-03: opt-in (button, plus an optional auto-check after each scan); doesn't affect the score.
 3. NAS backups (B-09): which share/protocol? (SMB on the Synology?)
 4. UI language: keep English, or French first?

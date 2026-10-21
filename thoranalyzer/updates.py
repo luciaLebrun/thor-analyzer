@@ -93,9 +93,12 @@ def http_get_json(url: str, token: str | None = None):
 
 
 def _release(d: dict) -> dict:
+    assets = [{"name": a.get("name") or "", "url": a.get("browser_download_url") or "", "size": a.get("size"),
+               "digest": a.get("digest")}
+              for a in d.get("assets") or [] if (a.get("name") or "").lower().endswith(".apk")]
     return {"tag": d.get("tag_name") or "", "name": d.get("name") or d.get("tag_name") or "",
             "url": d.get("html_url") or "", "published": (d.get("published_at") or d.get("created_at") or "")[:10],
-            "prerelease": bool(d.get("prerelease"))}
+            "prerelease": bool(d.get("prerelease")), "assets": assets}
 
 
 def fetch_latest(source: dict, get=http_get_json, token: str | None = None) -> dict:

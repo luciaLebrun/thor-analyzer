@@ -9,6 +9,10 @@ Backup tests set FAKE_ROOT to a temp folder that plays the console's "/":
 pushed files land there, and the backup/restore scripts run on the host with
 their device paths re-rooted ($R, /data/local/tmp). FAKE_RUNNING lists
 packages that `pidof` should report as running.
+
+Installer tests: `install -r <apk>` prints FAKE_INSTALL_OUTPUT (default
+"Success") and, on success, records FAKE_INSTALL_VERSION for the package
+given in FAKE_INSTALL_PACKAGE; `dumpsys package <pkg>` reports it.
 """
 
 import json
@@ -80,6 +84,14 @@ def main(argv):
             shutil.copyfile(argv[1], dest)
         print(f"{argv[1]}: 1 file pushed.")
         return 0
+    if cmd == "install":
+        out = os.environ.get("FAKE_INSTALL_OUTPUT", "Performing Streamed Install\nSuccess")
+        print(out)
+        if "Success" in out and os.environ.get("FAKE_INSTALL_PACKAGE"):
+            state = load()
+            state[f"pkg/{os.environ['FAKE_INSTALL_PACKAGE']}"] = os.environ.get("FAKE_INSTALL_VERSION", "9.9.9")
+            save(state)
+        return 0 if "Success" in out else 1
     if cmd == "exec-out" and os.environ.get("FAKE_ROOT"):
         res = subprocess.run(["sh", "-c", device_script(argv[1])], stdout=subprocess.PIPE)
         sys.stdout.buffer.write(res.stdout)
@@ -100,6 +112,11 @@ def main(argv):
         if m:
             state.pop(f"{m.group(1)}/{m.group(2)}", None)
             save(state)
+            return 0
+        m = re.match(r"dumpsys package ([\w.]+) ", line)
+        if m:
+            version = load().get(f"pkg/{m.group(1)}", "2.6.1")
+            print(f"    versionCode=100 minSdk=26 targetSdk=34\n    versionName={version}\n    firstInstallTime=2025-11-02 14:12:40")
             return 0
         if line.startswith("sh /data/local/tmp/thor-backup.sh") and os.environ.get("FAKE_ROOT"):
             script = Path(os.environ["FAKE_ROOT"] + "/data/local/tmp/thor-backup.sh")

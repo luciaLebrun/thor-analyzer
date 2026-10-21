@@ -83,6 +83,7 @@ const S = {
   backupsLoading: false,
   backupPlan: null,
   backupBusy: null,      // "plan" | "run" | "restore"
+  jobs: {},              // package -> install job (B-25)
 };
 
 const NAV = [
@@ -246,10 +247,14 @@ function updatesCard() {
     .filter(([, n]) => n).map(([k, n]) => `<span class="badge ${UPD_STATUS[k][0]}">${UPD_CHIP[k](n)}</span>`).join(" ");
   const rows = u.rows.map((r) => {
     const [cls, lbl] = UPD_STATUS[r.status] || ["outline", r.status];
+    const job = S.jobs[r.package];
+    const canInstall = !S.result.demo && ["update", "maybe"].includes(r.status) && !jobActive(job);
     return `<tr><td><b>${esc(r.name)}</b><div class="mono muted">${esc(r.package)}</div></td>
       <td class="mono">${esc(r.installed || "—")}</td><td class="mono">${esc(r.latest || "—")}</td><td>${esc(r.released || "—")}</td>
-      <td><span class="badge ${cls}">${lbl}</span>${r.note ? `<div class="small muted" style="margin-top:4px;max-width:280px">${esc(r.note)}</div>` : ""}</td>
-      <td style="text-align:right">${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon("ext")} Release</a>` : ""}</td></tr>`;
+      <td><span class="badge ${cls}">${lbl}</span>${r.note ? `<div class="small muted" style="margin-top:4px;max-width:280px">${esc(r.note)}</div>` : ""}
+        ${job ? jobLine(job) : ""}</td>
+      <td style="text-align:right;white-space:nowrap">${canInstall ? `<button class="btn sm primary" data-action="install" data-pkg="${esc(r.package)}">${icon("download")} Install</button> ` : ""}
+        ${r.url ? `<a class="small" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon("ext")} Release</a>` : ""}</td></tr>`;
   }).join("");
   return `<div class="card">${head}
     <div class="row" style="margin-bottom:12px">${chips || '<span class="muted small">No tracked apps installed.</span>'}</div>
@@ -261,6 +266,59 @@ function updatesCard() {
 }
 
 // ------------------------------------------------------------------ AYN controls (B-06)
+// ---------------- install updates (B-25)
+const JOB_LABEL = { starting: "Preparing…", downloading: "Downloading", checking: "Checking the APK…", installing: "Installing on the Thor…",
+  done: "Installed", error: "Not installed" };
+const jobActive = (j) => j && ["starting", "downloading", "checking", "installing"].includes(j.phase);
+let jobTimer = null;
+
+function jobLine(j) {
+  const p = j.total ? pct(j.done, j.total) : 0;
+  const bar = j.phase === "downloading" ? `<div class="bar" style="margin-top:4px;max-width:280px"><span style="width:${p}%"></span></div>
+    <span class="small muted">${bytes(j.done)}${j.total ? ` of ${bytes(j.total)}` : ""}</span>` : "";
+  const res = j.phase === "done" && j.result ? ` ${esc(j.result.version || "")}${j.result.data_kept ? " · data kept" : ""}` : "";
+  return `<div class="small" style="margin-top:6px;max-width:320px"><span class="badge ${j.phase === "error" ? "fail" : j.phase === "done" ? "pass" : "info"}">
+    ${jobActive(j) ? '<span class="spinner" style="width:10px;height:10px"></span> ' : ""}${JOB_LABEL[j.phase] || esc(j.phase)}${res}</span>${bar}
+    ${j.phase === "installing" ? '<div class="small muted">If the Thor shows a Play Protect prompt, accept it on the console.</div>' : ""}
+    ${j.error ? `<div class="small" style="color:var(--danger);margin-top:4px">${esc(j.error)}</div>` : ""}</div>`;
+}
+
+async function installUpdate(pkg) {
+  let info;
+  try { info = await api("/api/install/prepare", { serial: S.serial, package: pkg }); }
+  catch (e) { toast(e.message, { error: true }); return; }
+  const ok = await confirmDialog({
+    title: `Update ${info.name} to ${info.latest}?`, confirm: "Download & install",
+    body: `<p>Thor Analyzer downloads <code>${esc(info.file)}</code>${info.size ? ` (${bytes(info.size)})` : ""} from <b>${esc(info.host)}</b> to this computer,
+      checks it (same app, newer build, published checksum), then updates ${esc(info.name)} ${esc(info.installed || "")} in place with <code>adb install -r</code>.</p>
+      <p>Saves and settings are kept. It never uninstalls anything. A backup first is still a good idea (<b>Backups</b> page).</p>
+      <p class="small muted">Keep the Thor awake: Wi-Fi debugging drops when it sleeps. Close ${esc(info.name)} if it's open.</p>`,
+  });
+  if (!ok) return;
+  try { S.jobs[pkg] = await api("/api/install", { serial: S.serial, package: pkg }); render(); pollJobs(); }
+  catch (e) { toast(e.message, { error: true }); }
+}
+
+function pollJobs() {
+  if (jobTimer) return;
+  jobTimer = setInterval(async () => {
+    let jobs;
+    try { jobs = (await api(`/api/install/status?serial=${encodeURIComponent(S.serial)}`)).jobs; } catch (e) { return; }
+    const finished = [];
+    for (const j of jobs) {
+      const prev = S.jobs[j.package];
+      if (jobActive(prev) && !jobActive(j)) finished.push(j);
+      S.jobs[j.package] = j;
+    }
+    if (!jobs.some(jobActive)) { clearInterval(jobTimer); jobTimer = null; }
+    for (const j of finished) {
+      toast(j.phase === "done" ? `${j.name} updated to ${j.result.version}` : `${j.name}: ${j.error}`, { error: j.phase !== "done" });
+    }
+    if (finished.some((j) => j.phase === "done")) { await scan(); checkUpdates(false, true); }
+    else if (S.view === "apps") render();
+  }, 1000);
+}
+
 async function setVendor(key, value, label) {
   const ctl = S.result.analysis.vendor_controls.find((c) => c.key === key);
   if (!ctl || ctl.value === value) return;
@@ -283,6 +341,7 @@ function aynControlsCard() {
   const HINT = {
     performance_mode: "Standard for retro & 2D · High for PS2, GameCube, 3DS, Switch",
     fan_mode: "Smart follows your custom curve · Sport is loud but keeps heavy games cool",
+    fan_thermal_management_area: "Which temperature drives the Smart curve · GPU suits upscaled emulation",
     percent_80_charge_limit: "Stops at 80% – worth it when the Thor lives on a charger or dock",
   };
   const ctrls = a.vendor_controls.map((c) => `<div><div class="row" style="justify-content:space-between;margin-bottom:6px">
@@ -1042,6 +1101,7 @@ document.addEventListener("click", async (e) => {
     case "undo": return undoFix(el.dataset.fix);
     case "advtab": S.advTab = el.dataset.tab; return render();
     case "check-updates": return checkUpdates(el.dataset.force === "1");
+    case "install": return installUpdate(el.dataset.pkg);
     case "backup-plan": return backupAction("plan");
     case "backup-run": return backupAction("run");
     case "backup-restore": return restoreBackup(el.dataset.file);
@@ -1128,7 +1188,7 @@ document.addEventListener("change", (e) => {
 $("#deviceList").addEventListener("change", (e) => {
   S.serial = e.target.value || null;
   store.set("serial", S.serial || "");
-  if (S.result && S.result.serial !== S.serial) { S.result = null; S.updates = null; S.backupPlan = null; render(); }
+  if (S.result && S.result.serial !== S.serial) { S.result = null; S.updates = null; S.backupPlan = null; S.jobs = {}; render(); }
   renderDeviceSelect();
 });
 $("#scanBtn").addEventListener("click", () => scan());

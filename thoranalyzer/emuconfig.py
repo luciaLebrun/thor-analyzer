@@ -52,6 +52,8 @@ NOT_AUDITED = {
     "com.github.stenzek.duckstation": "Planned – config location not yet verified on a real Thor.",
     "xyz.aethersx2.android": "Planned – config location not yet verified on a real Thor.",
     "dev.eden.eden_emulator": "Planned – config location not yet verified on a real Thor.",
+    "app.gamenative": "Planned (B-34) – container config location not yet verified on a real Thor. "
+                      "The recommended setup is listed under Apps.",
 }
 
 _TOKEN = re.compile(r"^[A-Za-z0-9_]+$")

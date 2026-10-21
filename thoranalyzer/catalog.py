@@ -24,6 +24,9 @@ SOURCES = {
     "eol": ("ElOtroLado – AYN Thor owners' thread", "https://www.elotrolado.net/hilo_ayn-thor-estilo-3ds-dual-screen-android_2522720"),
     "esde_systems": ("ES-DE system list for Android (accepted formats)", "https://gitlab.com/es-de/emulationstation-de/-/blob/master/resources/systems/android/es_systems.xml"),
     "esde_guide": ("ES-DE user guide", "https://gitlab.com/es-de/emulationstation-de/-/blob/master/USERGUIDE.md"),
+    # Added 2026-10-21 for the GameNative setup guide (backlog B-34).
+    "joey_gn": ("Joey's Retro Handhelds – GameNative Setup Guide", "https://www.joeysretrohandhelds.com/guides/gamenative-setup-guide/"),
+    "aoe_thor": ("Age of Empires IV on the AYN Thor with GameNative (container notes)", "https://github.com/tarikbc/aoe4-gamenative"),
 }
 
 # Latest firmware we know about. The community changelog was last updated for
@@ -61,8 +64,10 @@ VENDOR_KEYS = {
                            "values": {"0": "Standard (Nintendo)", "1": "Xbox"}},
     "no_create_gamepad_button_layout": {"ns": "system", "label": "Controller disabled",
                                         "values": {"0": "No", "1": "Yes (Ban on use)"}},
-    "fan_thermal_management_area": {"ns": "system", "label": "Fan curve reference sensor",
-                                    "values": {"CPU": "CPU temperature", "GPU": "GPU temperature"}},
+    # Verified 2026-10-16 (B-27): switching the reference in Fan → Smart → Edit flips this key CPU ⇄ GPU,
+    # and a value written over adb shows up in AYN's editor. Saving that editor also sets fan_mode to Smart.
+    "fan_thermal_management_area": {"ns": "system", "label": "Fan curve reference sensor", "verified": True,
+                                    "values": {"CPU": "CPU", "GPU": "GPU"}},
     "is_quick_set_performance_and_fan_enable": {"ns": "system", "label": "Quick performance/fan tiles", "values": {"0": "Off", "1": "On"}},
     "end_button_behavior": {"ns": "system", "label": "Power button behaviour", "values": {}},
     # Thor key, found 2026-10-15 by diffing settings before/after enabling the limit on the console.
@@ -79,6 +84,7 @@ VENDOR_KEYS = {
 VENDOR_CONTROLS = {
     "performance_mode": ["0", "1", "2"],
     "fan_mode": ["1", "4", "5", "0"],
+    "fan_thermal_management_area": ["CPU", "GPU"],
     "percent_80_charge_limit": ["0", "1"],
 }
 
@@ -182,11 +188,21 @@ APPS = {
     "net.rpcsx": {"name": "RPCSX", "cat": "emulator", "systems": ["ps3"], "tier": "good", "note": "Experimental."},
     "org.vita3k.emulator": {"name": "Vita3K", "cat": "emulator", "systems": ["vita"], "tier": "good"},
     "com.izzy2lost.x1box": {"name": "Xemu Android", "cat": "emulator", "systems": ["xbox"], "tier": "good"},
-    "com.winlator": {"name": "Winlator", "cat": "emulator", "systems": ["pc"], "tier": "good"},
-    "com.winlator.cmod": {"name": "Winlator CMOD", "cat": "emulator", "systems": ["pc"], "tier": "good"},
-    "com.winlator.ludashi": {"name": "Winlator-Ludashi", "cat": "emulator", "systems": ["pc"], "tier": "good"},
-    "app.gamenative": {"name": "GameNative", "cat": "emulator", "systems": ["pc"], "tier": "good"},
-    "gamehub.lite": {"name": "GameHub Lite", "cat": "emulator", "systems": ["pc"], "tier": "good"},
+    # PC tiers checked against GitHub activity on 2026-10-21 (backlog B-33).
+    "app.gamenative": {"name": "GameNative", "cat": "emulator", "systems": ["pc"], "tier": "recommended",
+                       "note": "The easiest way to play your Steam library: sign in, install, play (Steam achievements, Workshop, "
+                               "cloud saves). Built on Winlator, monthly releases. Use the standard APK: the Android 11+ "
+                               "\"modern\" build has no D: drive and no non-Steam games."},
+    "com.winlator": {"name": "Winlator", "cat": "emulator", "systems": ["pc"], "tier": "good",
+                     "note": "A full Windows desktop for non-Steam games, GOG installers and tinkering. Usually fewer FPS than "
+                             "GameHub, but easier on battery and heat."},
+    "com.winlator.ludashi": {"name": "Winlator-Ludashi", "cat": "emulator", "systems": ["pc"], "tier": "good",
+                             "note": "Maintained Winlator fork with the newest Vulkan renderer (GameNative borrowed it)."},
+    "gamehub.lite": {"name": "GameHub Lite", "cat": "emulator", "systems": ["pc"], "tier": "good",
+                     "note": "Often the highest FPS. Built from the closed-source GameHub with its tracking removed; "
+                             "no release since July 2026."},
+    "com.winlator.cmod": {"name": "Winlator CMOD", "cat": "emulator", "systems": ["pc"], "tier": "outdated",
+                          "replace": "com.winlator.ludashi", "note": "No release since December 2025; Winlator-Ludashi is the maintained fork."},
     "org.scummvm.scummvm": {"name": "ScummVM", "cat": "emulator", "systems": ["retro"], "tier": "good"},
     # --- Frontends -------------------------------------------------------
     "rip.moth.cocoonshell": {"name": "Cocoon", "cat": "frontend", "tier": "recommended", "note": "Free, built for dual screens."},
@@ -224,12 +240,14 @@ APPS = {
 # the Obtainium Emulation Pack; formats were checked against the live APIs on 2026-10-15.
 _GH = lambda repo, **kw: {"type": "github", "repo": repo, **kw}
 UPDATE_SOURCES = {
-    "com.retroarch.aarch64": _GH("libretro/RetroArch"),
-    "com.retroarch": _GH("libretro/RetroArch"),
+    # RetroArch and Dolphin publish their APKs on their own servers (checked 2026-10-16), Azahar and Eden in flavours:
+    # the installer (B-25) builds the URL from the tag, and keeps the installed flavour.
+    "com.retroarch.aarch64": _GH("libretro/RetroArch", apk_url="https://buildbot.libretro.com/stable/{version}/android/RetroArch_aarch64.apk"),
+    "com.retroarch": _GH("libretro/RetroArch", apk_url="https://buildbot.libretro.com/stable/{version}/android/RetroArch.apk"),
     "me.magnum.melondualds": _GH("SapphireRhodonite/WatermelonDS"),
     "me.magnum.melonds": _GH("rafaelvcaetano/melonDS-android"),
     "me.magnum.melonds.nightly": _GH("rafaelvcaetano/melonDS-android", nightly=True),
-    "org.azahar_emu.azahar": _GH("azahar-emu/azahar"),
+    "org.azahar_emu.azahar": _GH("azahar-emu/azahar", flavors=["vanilla", "googleplay"]),
     "org.citra.emu": _GH("weihuoya/citra"),
     # GitHub only carries desktop builds now; comparing them with the Android app gave false "update" hits.
     "com.github.stenzek.duckstation": {"type": "frozen", "since": "2025-05",
@@ -239,9 +257,11 @@ UPDATE_SOURCES = {
     "com.armsx2": _GH("ARMSX2/ARMSX2"),
     "org.ppsspp.ppsspp": _GH("hrydgard/ppsspp"),
     "org.ppsspp.ppssppgold": _GH("hrydgard/ppsspp"),
-    "org.dolphinemu.dolphinemu": {"type": "github_tags", "repo": "dolphin-emu/dolphin", "pattern": r"^\d{4}$"},
+    "org.dolphinemu.dolphinemu": {"type": "github_tags", "repo": "dolphin-emu/dolphin", "pattern": r"^\d{4}$",
+                                  "apk_url": "https://dl.dolphin-emu.org/releases/{tag}/dolphin-{tag}.apk"},
     "info.cemu.cemu": _GH("SapphireRhodonite/cemu"),
-    "dev.eden.eden_emulator": {"type": "json", "url": "https://stable.eden-emu.dev/latest/release.json"},
+    "dev.eden.eden_emulator": {"type": "json", "url": "https://stable.eden-emu.dev/latest/release.json",
+                               "flavors": ["standard", "optimized", "legacy"]},
     "org.citron.citron_emu": _GH("citron-neo/emulator"),
     "com.flycast.emulator": _GH("flyinghead/flycast"),
     "aenu.aps3e": _GH("aenu1/aps3e"),

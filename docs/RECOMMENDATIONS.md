@@ -82,6 +82,23 @@ mirrored by `/sys/class/qcom-battery/limit_capacity_charge`, and also writable f
 | ARMSX2 / NetherSX2 | Upscale | 2.5× (≈1080p) | Junub |
 | Azahar *(not audited yet)* | Graphics / layout | Vulkan, async shaders on, 3–4×, disable right-eye render, V-Sync off; Landscape → Single Screen, Secondary → Bottom Screen | RGC + Junub |
 
+### GameNative (PC / Steam) – recommended setup
+
+Shown in the app as an info card while GameNative is installed. The container settings aren't audited yet (B-34).
+
+| Where | Setting | Recommended | Source |
+|---|---|---|---|
+| Settings → Modify Default Config | when | **before** installing games (it only applies to games installed afterwards) | Joey |
+| Graphics | Driver | default Wrapper + Turnip 26.0.0 (R6 and R8 tested on the Thor's Adreno 740); change per game only | Joey + AoE-Thor |
+| Graphics | DX wrapper | DXVK for DX9–11, **VKD3D** for DX12 | AoE-Thor |
+| Emulation | 64-bit emulator | **FEXCore Intermediate** (Stability is very slow; Box64 was much slower in Thor tests) | AoE-Thor |
+| General / Graphics | Resolution | 720p + Sharpness Boost **CAS**; 1080p only for light games | Joey |
+| Environment | `DXVK_FRAME_RATE` | 60 (30 for heavy games) | Joey |
+| AYN per-game profile | Gamepad / perf / fan | Xbox style, High, Smart or Sport | Joey |
+| Display | Refresh rate | 120 Hz, set before launching | AoE-Thor |
+| Downloads & Storage | Speed / location | default speed (Blazing heats the device), internal storage | Joey |
+| Troubleshooting | | EmuReady (GameNative filter), then Edit container per game (e.g. Unpack files) | Joey |
+
 ## 4. Android settings (from the guides)
 
 | Setting | Recommended | Auto-fix in app |
@@ -113,6 +130,7 @@ Add a GitHub fine-grained token in Obtainium so you don't hit the rate limit. �
 | Wii U | Cemu dual-screen (`info.cemu.cemu`), experimental | | |
 | Switch | **Eden** (`dev.eden.eden_emulator`, standard build) | Citron Neo (no release since Apr 2026) | yuzu, Sudachi, suyu, Strato, Skyline |
 | Dreamcast | Flycast | RetroArch | |
+| PC (Windows) | **GameNative** (`app.gamenative`, standard APK) for Steam games | Winlator (desktop, non-Steam games), Winlator-Ludashi, GameHub Lite (fastest, closed-source base, quiet since Jul 2026) | Winlator CMOD (no release since Dec 2025) |
 
 Frontends: **Cocoon** (free, built for dual screen; the default pick), **ES-DE** (paid, great
 for huge libraries), iiSU (alpha, 3DS-style), Daijishō (single-screen), Console Launcher. Set
@@ -162,3 +180,10 @@ Jarngreipr, DS Keyboard, Pixel Guide.
   [ElOtroLado Thor thread](https://www.elotrolado.net/hilo_ayn-thor-estilo-3ds-dual-screen-android_2522720),
   [Retro Handhelds on DuckStation Android](https://retrohandhelds.gg/duckstation-on-android-is-basically-on-life-support-now/).
   Full list in [BEST_PRACTICES_REVIEW.md](BEST_PRACTICES_REVIEW.md).
+- Added 2026-10-21 (PC tiers): [DROIX comparison](https://droix.net/blogs/gamenative-vs-gamehub-vs-winlator/),
+  [Retro Handhelds on GameNative 1.0](https://retrohandhelds.gg/gamenative-finally-reaches-1-0-pre-release/),
+  [Notebookcheck on GameNative](https://www.notebookcheck.net/GameNative-promises-hassle-free-Windows-game-emulation-on-Android.1039653.0.html),
+  and the GitHub releases of each project (activity checked that day). The comparisons test Snapdragon 8 Elite
+  devices, not the Thor's 8 Gen 2.
+- Added 2026-10-21 (GameNative setup): [Joey's GameNative Setup Guide](https://www.joeysretrohandhelds.com/guides/gamenative-setup-guide/),
+  [Age of Empires on the AYN Thor with GameNative](https://github.com/tarikbc/aoe4-gamenative) (container values measured on a Thor).

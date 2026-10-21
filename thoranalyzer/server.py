@@ -9,6 +9,11 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
+import re
+import time
+import urllib.parse
+import urllib.request
 import threading
 import traceback
 from http import HTTPStatus
@@ -16,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, backup, collector, fixes, parsers, report, rules, updates
+from . import __version__, backup, catalog, collector, fixes, installer, parsers, report, rules, updates
 from .adb import Adb, AdbError, install_platform_tools
 from .demo import DEMO_SERIAL, DemoDevice
 
@@ -25,11 +30,15 @@ ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
 class State:
-    def __init__(self, adb: Adb | None = None, update_get=None, update_cache=None, backup_root=None):
+    def __init__(self, adb: Adb | None = None, update_get=None, update_cache=None, backup_root=None,
+                 download_opener=None):
         self.adb = adb or Adb()
         self.update_get = update_get or updates.http_get_json   # injectable for tests (no network)
         self.update_cache = update_cache
         self.backup_root = backup_root   # None -> the folder chosen in the UI (backup.backup_dir())
+        self.download_opener = download_opener or urllib.request.urlopen   # injectable for tests
+        self.jobs: dict[tuple[str, str], dict] = {}   # (serial, package) -> install job (B-25)
+        self.install_lock = threading.Lock()          # one adb install at a time
         self.demo = DemoDevice()
         self.reports: dict[str, dict] = {}   # serial -> {"snapshot", "analysis"}
         self.undo: dict[tuple[str, str], list] = {}
@@ -48,6 +57,70 @@ class State:
         if not rep:
             raise AdbError("Run a scan first")
         return rep["snapshot"]
+
+    # ------------------------------------------------------------ installs (B-25)
+    def install_target(self, serial: str, package: str):
+        if serial == DEMO_SERIAL:
+            raise AdbError("Installing updates needs a real console.")
+        rep = self.reports.get(serial)
+        if not rep:
+            raise AdbError("Run a scan first")
+        app = next((a for a in rep["snapshot"]["apps"] if a["package"] == package), None)
+        src = catalog.UPDATE_SOURCES.get(package)
+        if not app or not src or src.get("type") == "frozen":
+            raise AdbError("Thor Analyzer can't update this app")
+        if app.get("installer") in updates.STORE_INSTALLERS:
+            raise AdbError("This app is updated by the Play Store")
+        return app, src, rep["snapshot"]["identity"].get("sdk") or 0
+
+    def latest_asset(self, package: str, src: dict, app: dict, sdk: int):
+        token = os.environ.get("THOR_ANALYZER_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        try:
+            release = updates.fetch_latest(src, get=self.update_get, token=token)
+        except updates.UpdateError as e:
+            raise AdbError(f"Couldn't read the latest release: {e}") from e
+        return release, installer.choose_asset(package, src, release, app, sdk)
+
+    def prepare_install(self, serial: str, package: str) -> dict:
+        app, src, sdk = self.install_target(serial, package)
+        release, asset = self.latest_asset(package, src, app, sdk)
+        return {"package": package, "name": catalog.APPS.get(package, {}).get("name", package),
+                "installed": app.get("version_name"), "latest": release["tag"], "file": asset["name"],
+                "size": asset.get("size"), "host": urllib.parse.urlparse(asset["url"]).hostname}
+
+    def start_install(self, serial: str, package: str) -> dict:
+        app, src, sdk = self.install_target(serial, package)
+        key = (serial, package)
+        if self.jobs.get(key, {}).get("phase") in ("starting", "downloading", "checking", "installing"):
+            raise AdbError("This update is already running")
+        job = {"package": package, "name": catalog.APPS.get(package, {}).get("name", package), "phase": "starting",
+               "done": 0, "total": 0, "error": None, "result": None, "started": int(time.time())}
+        self.jobs[key] = job
+        threading.Thread(target=self._run_install, args=(serial, app, src, sdk, job), daemon=True).start()
+        return job
+
+    def _run_install(self, serial: str, app: dict, src: dict, sdk: int, job: dict) -> None:
+        dest = None
+        try:
+            release, asset = self.latest_asset(app["package"], src, app, sdk)
+            job.update(phase="downloading", file=asset["name"], total=asset.get("size") or 0)
+            safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f'{app["package"]}-{release["tag"]}-{asset["name"]}')
+            dest = installer.download(asset, installer.CACHE_DIR / safe,
+                                      progress=lambda d, t: job.update(done=d, total=t), opener=self.download_opener)
+            job["phase"] = "checking"
+            manifest = installer.check_apk(dest, app)
+            job["phase"] = "installing"
+            with self.install_lock:
+                res = installer.install(self.adb, serial, app, dest)
+            job.update(phase="done", result={**res, "version": manifest["version_name"]})
+        except AdbError as e:
+            job.update(phase="error", error=str(e))
+        except Exception as e:  # pragma: no cover - keep the job visible instead of a silent thread death
+            traceback.print_exc()
+            job.update(phase="error", error=f"Internal error: {e}")
+        finally:
+            if dest:
+                dest.unlink(missing_ok=True)   # the APK isn't needed after the attempt
 
     def scan(self, serial: str) -> dict:
         raw = self.demo.collect() if serial == DEMO_SERIAL else collector.collect(self.adb, serial)
@@ -122,6 +195,9 @@ class Handler(BaseHTTPRequestHandler):
                 rep["updates"] = updates.check(rep["snapshot"]["apps"], force=q.get("force") == "1",
                                                get=self.state.update_get, cache=cache)
                 return self._json(rep["updates"])
+            if url.path == "/api/install/status":
+                serial = q.get("serial", "")
+                return self._json({"jobs": [j for (s, _), j in self.state.jobs.items() if s == serial]})
             if url.path == "/api/backup/list":
                 info = backup.dir_info() if self.state.backup_root is None else {"dir": str(self.state.backup_root)}
                 return self._json({**info, "backups": backup.list_backups(self.state.backup_dir())})
@@ -190,6 +266,10 @@ class Handler(BaseHTTPRequestHandler):
                     result = st.scan(serial)
                 result["undo_available"] = [f for (s, f) in st.undo if s == serial]
                 return self._json(result)
+            if path == "/api/install/prepare":
+                return self._json(st.prepare_install(body.get("serial", ""), str(body.get("package", ""))))
+            if path == "/api/install":
+                return self._json(st.start_install(body.get("serial", ""), str(body.get("package", ""))))
             if path == "/api/backup/config":
                 backup.set_backup_dir(str(body.get("dir", "")))
                 return self._json({**backup.dir_info(), "backups": backup.list_backups()})
